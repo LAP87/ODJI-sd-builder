@@ -9,6 +9,8 @@ artifacts, and all build pins come from the loaded profile JSON.
 
 from __future__ import annotations
 
+import copy
+import json
 import re
 from pathlib import Path
 
@@ -96,20 +98,79 @@ CUSTOM_OS_HOOK_DEFAULTS = {
 CUSTOM_OS_SCRIPT_ENV = "N3_CUSTOM_OS_SCRIPT"
 
 
-def _validate_custom_os_hook(config: dict) -> dict:
-    allowed = {}
-    boot = config.get("boot") if isinstance(config.get("boot"), dict) else config
-    if not isinstance(boot, dict):
+_HOOK_KEYS = ("service", "carrier", "preload", "script", "trigger")
+_BOOL_FALSE = {"", "0", "false", "no", "off", "none"}
+_BOOL_TRUE = {"1", "true", "yes", "on"}
+_PROFILE_KEYS = {
+    "schema_version", "supported_kinds", "allowed_roots", "vendor", "data",
+    "boot", "notes",
+}
+
+
+def _has_control(value: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value)
+
+
+def _check_no_vendor_names(value: object, label: str) -> None:
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    lowered = text.lower()
+    for name in N3_FORBIDDEN_VENDOR_NAMES:
+        if name in lowered:
+            raise ValueError(f"custom_os hook {label} must not contain vendor-OS names: {value!r}")
+
+
+def _validate_gates(value: object) -> dict:
+    if not isinstance(value, dict):
+        raise ValueError("custom_os hook gates must be an object")
+    try:
+        copied = copy.deepcopy(value)
+        encoded = json.dumps(copied, sort_keys=True, default=str)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"custom_os hook gates must be JSON-serializable: {exc}") from exc
+    if len(encoded) > 65536:
+        raise ValueError("custom_os hook gates is too large")
+    _check_no_vendor_names(copied, "gates")
+    return copied
+
+
+def _validate_custom_os_hook(config: object) -> dict | None:
+    if not isinstance(config, dict):
         raise ValueError("custom_os hook config must be a mapping")
-    for key in CUSTOM_OS_HOOK_DEFAULTS:
-        allowed[key] = boot.get(key, CUSTOM_OS_HOOK_DEFAULTS[key])
-        if key == "trigger" and "handoff_trigger" in boot:
-            allowed[key] = boot["handoff_trigger"]
-    for key, value in allowed.items():
+    if "boot" in config:
+        unknown_top = sorted(set(config) - _PROFILE_KEYS - {"boot"})
+        if unknown_top:
+            raise ValueError(f"custom_os hook profile has unknown fields: {', '.join(unknown_top)}")
+        if "schema_version" in config and config["schema_version"] != 1:
+            raise ValueError("custom_os hook schema_version must be 1")
+        boot = config["boot"]
+        if boot is None or boot is False:
+            return None
+        if not isinstance(boot, dict):
+            raise ValueError("custom_os.boot must be a mapping")
+        source = boot
+    else:
+        source = config
+    if "schema_version" in source and source["schema_version"] != 1:
+        raise ValueError("custom_os hook schema_version must be 1")
+    allowed_keys = set(_HOOK_KEYS) | {"handoff_trigger", "trigger", "gates", "schema_version"}
+    unknown = sorted(set(source) - allowed_keys)
+    if unknown:
+        raise ValueError(f"custom_os hook has unknown fields: {', '.join(unknown)}")
+    if "trigger" in source and "handoff_trigger" in source:
+        if source["trigger"] != source["handoff_trigger"]:
+            raise ValueError("custom_os hook trigger and handoff_trigger disagree")
+    allowed: dict = {}
+    for key in _HOOK_KEYS:
+        if key == "trigger":
+            value = source.get("handoff_trigger", source.get("trigger", CUSTOM_OS_HOOK_DEFAULTS[key]))
+        else:
+            value = source.get(key, CUSTOM_OS_HOOK_DEFAULTS[key])
         if not isinstance(value, str) or not value:
             raise ValueError(f"custom_os hook {key} must be a non-empty string")
-        if any(name in value.lower() for name in N3_FORBIDDEN_VENDOR_NAMES):
-            raise ValueError(f"custom_os hook {key} must not contain vendor-OS names: {value!r}")
+        if _has_control(value) or len(value) > 512:
+            raise ValueError(f"custom_os hook {key} is invalid: {value!r}")
+        _check_no_vendor_names(value, key)
+        allowed[key] = value
     if not re.fullmatch(r"[a-z][a-z0-9_]{2,31}", allowed["service"]):
         raise ValueError(f"invalid custom_os hook service name: {allowed['service']!r}")
     if not re.fullmatch(r"[a-z][a-z0-9_]{2,31}", allowed["trigger"]):
@@ -125,6 +186,8 @@ def _validate_custom_os_hook(config: dict) -> dict:
         or "//" in script
     ):
         raise ValueError(f"invalid custom_os hook script path: {script!r}")
+    if "gates" in source and source["gates"] is not None:
+        allowed["gates"] = _validate_gates(source["gates"])
     return allowed
 
 
@@ -133,8 +196,9 @@ def resolve_custom_os_hook(custom_os: bool | str | dict | None) -> dict | None:
 
     ``None``/``False`` keeps the default stock-UI-only init profile. ``True``
     enables the default generic paths. A mapping may use the profile
-    ``custom_os.boot`` fields (``service``, ``carrier``, ``preload``,
-    ``script``, ``handoff_trigger``); invalid or vendor-specific values raise.
+    ``custom_os`` / ``custom_os.boot`` fields (``service``, ``carrier``,
+    ``preload``, ``script``, ``handoff_trigger``, ``gates``); invalid or
+    vendor-specific values raise.
     """
     if custom_os is None or custom_os is False:
         return None
@@ -142,9 +206,9 @@ def resolve_custom_os_hook(custom_os: bool | str | dict | None) -> dict | None:
         return dict(CUSTOM_OS_HOOK_DEFAULTS)
     if isinstance(custom_os, str):
         low = custom_os.strip().lower()
-        if low in {"", "0", "false", "no", "off"}:
+        if low in _BOOL_FALSE:
             return None
-        if low in {"1", "true", "yes", "on"}:
+        if low in _BOOL_TRUE:
             return dict(CUSTOM_OS_HOOK_DEFAULTS)
         raise ValueError(f"invalid custom_os hook option value: {custom_os!r}")
     if not isinstance(custom_os, dict):
@@ -157,50 +221,118 @@ def resolve_custom_os_hook(custom_os: bool | str | dict | None) -> dict | None:
             return None
         if not isinstance(boot, dict):
             raise ValueError("custom_os.boot must be a mapping")
-        return _validate_custom_os_hook({"boot": boot} if boot else {})
+        return _validate_custom_os_hook(custom_os)
     return _validate_custom_os_hook(custom_os)
 
 
-def resolve_custom_os_options(options: dict, profile_data: dict | None = None) -> dict | None:
+def _profile_hook(profile_data: dict | None) -> dict | None:
+    if not isinstance(profile_data, dict):
+        return None
+    custom_os = profile_data.get("custom_os")
+    if custom_os is None:
+        return None
+    if not isinstance(custom_os, dict):
+        raise ValueError("profile custom_os must be a mapping")
+    boot = custom_os.get("boot")
+    if boot is None:
+        resolved = resolve_custom_os_hook(custom_os)
+        return resolved if resolved is not None else dict(CUSTOM_OS_HOOK_DEFAULTS)
+    if not isinstance(boot, dict):
+        raise ValueError("profile custom_os.boot must be a mapping")
+    return _validate_custom_os_hook(custom_os)
+
+
+def _classify_enable_value(value: object, key: str) -> tuple[str, dict | None, str | None]:
+    """Return (state, direct_config, path_text) for a custom_os/overlay option."""
+    if value is None or value is False:
+        return "disabled", None, None
+    if value is True:
+        return "enabled", None, None
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in _BOOL_FALSE:
+            return "disabled", None, None
+        if low in _BOOL_TRUE:
+            return "enabled", None, None
+        if _has_control(value) or not value.strip():
+            raise ValueError(f"{key} option must not be empty or contain control characters")
+        return "enabled", None, value
+    if isinstance(value, dict):
+        if not value:
+            return "enabled", None, None
+        resolved = resolve_custom_os_hook(value)
+        if resolved is None:
+            return "disabled", None, None
+        return "enabled", resolved, None
+    raise ValueError(f"{key} option must be a path, bool or mapping")
+
+
+def resolve_custom_os_options(
+    options: dict,
+    profile_data: dict | None = None,
+    *,
+    auto_enable_from_profile: bool = False,
+) -> dict | None:
     """Read the optional build option for the generic custom-OS handoff hook.
 
     Canonical option: ``--option custom_os_hook=1`` (or 0 to disable). Passing
-    ``custom_os``/``overlay`` also enables the hook unless explicitly false.
-    An explicit build option wins over a profile ``custom_os`` block.
+    ``custom_os``/``overlay`` (a local overlay path or bool) also enables the
+    hook. N3 keeps the hook disabled unless explicitly requested; when enabled,
+    a profile ``custom_os.boot`` block supplies defaults for service, carrier,
+    preload, script and trigger. Conflicting explicit values fail closed.
     """
+    if not isinstance(options, dict):
+        raise ValueError("build options must be a mapping")
     explicit = any(key in options for key in ("custom_os_hook", "custom_os", "overlay"))
     if "custom_os_hook" in options:
         value = options["custom_os_hook"]
-        if isinstance(value, (bool, str)):
-            return resolve_custom_os_hook(value)
+        if value is None or value is False:
+            return None
+        if isinstance(value, bool):
+            if not value:
+                return None
+            return _profile_hook(profile_data) or dict(CUSTOM_OS_HOOK_DEFAULTS)
+        if isinstance(value, str):
+            low = value.strip().lower()
+            if low in _BOOL_FALSE:
+                return None
+            if low in _BOOL_TRUE:
+                return _profile_hook(profile_data) or dict(CUSTOM_OS_HOOK_DEFAULTS)
+            raise ValueError(f"invalid custom_os_hook option value: {value!r}")
         raise ValueError("custom_os_hook option must be a boolean or string")
+
+    enabled = False
+    disabled = False
+    direct_config: dict | None = None
+    paths: list[str] = []
     for key in ("custom_os", "overlay"):
         if key not in options:
             continue
-        value = options[key]
-        if value is None or value is False:
+        state, direct, path_text = _classify_enable_value(options[key], key)
+        if state == "disabled":
+            disabled = True
             continue
-        if isinstance(value, (str, bool, dict)):
-            if isinstance(value, str) and value.strip().lower() in {
-                "", "0", "false", "no", "off", "none",
-            }:
-                continue
-            if isinstance(value, str) and value.strip().lower() in {
-                "1", "true", "yes", "on",
-            }:
-                return resolve_custom_os_hook(True)
-            if isinstance(value, (dict, bool)):
-                resolved = resolve_custom_os_hook(value)
-                if resolved is not None:
-                    return resolved
-                continue
-            # A local overlay path/value requests the baked custom-OS hook.
-            return resolve_custom_os_hook(True)
-        raise ValueError(f"{key} option must be a path, bool or mapping")
+        enabled = True
+        if direct is not None:
+            if direct_config is not None and direct_config != direct:
+                raise ValueError("conflicting custom_os/overlay hook mappings")
+            direct_config = direct
+        if path_text is not None:
+            paths.append(path_text)
+    if enabled and disabled:
+        raise ValueError("conflicting custom_os/overlay options (both enabled and disabled)")
+    if paths and len(set(paths)) > 1:
+        raise ValueError(f"conflicting overlay paths in options: {sorted(set(paths))!r}")
+    if direct_config is not None and paths:
+        raise ValueError("conflicting custom_os mapping and overlay path options")
+    if enabled:
+        if direct_config is not None:
+            return direct_config
+        return _profile_hook(profile_data) or dict(CUSTOM_OS_HOOK_DEFAULTS)
     if explicit:
         return None
-    if profile_data is not None and profile_data.get("custom_os") is not None:
-        return resolve_custom_os_hook(profile_data.get("custom_os"))
+    if auto_enable_from_profile and profile_data is not None and profile_data.get("custom_os") is not None:
+        return _profile_hook(profile_data)
     return None
 
 

@@ -28,6 +28,69 @@
     "snd-usb-audio"
   ],
   "build_incremental": "29024",
+  "custom_os": {
+    "allowed_roots": [
+      "/vendor",
+      "/data"
+    ],
+    "boot": {
+      "carrier": "/system/bin/dji_glasses",
+      "handoff_trigger": "sd_os_handoff",
+      "preload": "/vendor/n3_custom_os.so",
+      "script": "/data/n3/custom_os_handoff.sh",
+      "service": "n3_custom_os"
+    },
+    "data": {
+      "allow_dirs": true,
+      "allowed_modes": [
+        "0600",
+        "0640",
+        "0644",
+        "0755",
+        "0771"
+      ],
+      "default_label": "u:object_r:system_data_file:s0",
+      "default_mode": "0771",
+      "dir": "/data",
+      "dir_modes": [
+        "0700",
+        "0750",
+        "0755",
+        "0770",
+        "0771"
+      ],
+      "shell_tmp_label": "u:object_r:shell_data_file:s0",
+      "shell_tmp_prefix": "/data/local/tmp"
+    },
+    "notes": [
+      "N3VENDOR is mounted read-only at /vendor; overlays may add only flat /vendor/<name> files. Stock build.prop, default.prop and lib64/gps.default.so are hash-preserved and forbidden as overlay targets.",
+      "The N3ROOT data tree lives under /.n3-android-29024/data; /data overlay entries are staged or baked there (system_data_file, shell_data_file under /data/local/tmp).",
+      "The generic custom-OS handoff hook is opt-in via --option custom_os_hook=1 or --overlay; a hook build emits clean-room n3_custom_os.so for /vendor and expects the handoff script at /data/n3/custom_os_handoff.sh."
+    ],
+    "schema_version": 1,
+    "supported_kinds": [
+      "flat-v1",
+      "script"
+    ],
+    "vendor": {
+      "allow_dirs": false,
+      "allowed_modes": [
+        "0644",
+        "0755"
+      ],
+      "dir": "/vendor",
+      "flat_only": true,
+      "forbidden_dests": [
+        "/vendor/default.prop"
+      ],
+      "label": "u:object_r:vendor_file:s0",
+      "preserve_files_sha256": {
+        "build.prop": "0a3d7e1ae5ca2df1a4eb6ad26640a0555519ce607c6e871bb08e13c5a9363288",
+        "default.prop": "fd8116d7cc98266f73ae2e769c375585d53356d6adc3fc894b1f0d402d463619",
+        "lib64/gps.default.so": "aa6ba6770fe06478e1df4bbbcc6d22957529ed4d6f745b2986047f42204f1eb1"
+      }
+    }
+  },
   "device": "e3t_zv300",
   "device_name": "DJI Goggles N3",
   "family": "n3",

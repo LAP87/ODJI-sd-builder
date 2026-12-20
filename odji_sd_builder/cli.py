@@ -161,7 +161,8 @@ def cmd_bake_overlay_ext4(args: argparse.Namespace) -> int:
     prefixes = _parse_map_pairs(args.map, "--map")
     report = bake_overlay_into_ext4_copy(
         validated, Path(args.source_image), Path(args.dest_image),
-        target_prefixes=prefixes, overwrite=bool(args.overwrite),
+        target_prefixes=prefixes, only_roots=args.only_root,
+        overwrite=bool(args.overwrite),
     )
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True, default=str))
@@ -488,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
     bo.add_argument("--map", action="append", metavar="ROOT=PREFIX", required=True,
                     help="in-image directory prefix for each overlay root, e.g. --map /vendor=/ "
                          "--map /data=/.n3-android-29024/data")
+    bo.add_argument("--only-root", action="append", metavar="ROOT",
+                    help="bake only entries under the specified root(s) (for split-partition images such as /vendor vs /data)")
     bo.add_argument("--overwrite", action="store_true",
                     help="replace an existing dest image or existing regular file targets")
     bo.add_argument("--profile", help="optional profile id whose custom_os policy is applied")

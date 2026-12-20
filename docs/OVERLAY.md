@@ -208,6 +208,15 @@ python3 -m odji_sd_builder.cli bake-overlay-ext4 \
   --source-image <image-copy-source> --dest-image <new-image-copy> \
   --map /vendor=/ --map /data=/.n3-android-29024/data \
   [--overwrite] [--json]
+# Split-partition images (bake only one root per image copy):
+python3 -m odji_sd_builder.cli bake-overlay-ext4 \
+  --profile n3-29024 --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --source-image <n3vendor-copy.ext4> --dest-image <n3vendor-baked.ext4> \
+  --only-root /vendor --map /vendor=/
+python3 -m odji_sd_builder.cli bake-overlay-ext4 \
+  --profile n3-29024 --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --source-image <n3root-copy.ext4> --dest-image <n3root-baked.ext4> \
+  --only-root /data --map /data=/.n3-android-29024/data
 
 # Plan/build integration hooks:
 python3 -m odji_sd_builder.cli plan --profile n3-29024 --stock <stock-dir> \
@@ -225,7 +234,13 @@ permissions allow `chown`), labels/contexts and preserved-file checks.
 
 ## N3 baked-card plan (generic pattern)
 
-N3 card layout and invariants are declared in the N3 profile, not in core:
+`n3-29024` (01.00.0900) declares a `custom_os` policy with flat `/vendor`
+files, a `/data` tree, opt-in `custom_os.boot` hook defaults (`n3_custom_os`,
+`/vendor/n3_custom_os.so`, `/data/n3/custom_os_handoff.sh`, trigger
+`sd_os_handoff`), and hash-preserved stock vendor files (`build.prop`,
+`default.prop`, and `lib64/gps.default.so`).
+
+N3 card layout and invariants:
 
 | Partition | Use | Custom-OS rule |
 |---|---|---|
@@ -271,6 +286,25 @@ code. Proprietary/N3-vendor binaries and AGPL-licensed custom-OS payloads
 (such as Tinkerglass or Raven builds) remain owner-supplied local inputs,
 must not be committed to this repository, and keep their original notices in
 any local bundle.
+
+### N3 early-init and slot-fallback notes
+
+- Early-init `devtmpfs` exposes `/dev/<part>` rather than `/dev/block/<part>`
+  symlinks before `ueventd` starts; `ODJI-sd-builder` resolves both forms via
+  `partition_device.sh`. Hardcoding `/dev/block/mmcblk1p2` in early-init hooks
+  causes repeated boot failures.
+- Repeated failed boots increment the LK `crash_counter` and trigger A/B slot
+  fallback. Because `/cache` (`upgrade_info`) and `env` (`dji.build.version`)
+  are shared across slots and only updated by an OTA (never by slot fallback),
+  the About screen can display a stale firmware version (for example
+  `01.00.09.00`) while the active slot is actually running a different build
+  (for example `01.00.1000`). Confirm the running slot using
+  `/vendor/default.prop` (`ro.dji.build.version`) or the DUML system build date
+  (`0x3c 00/FF`), not the About screen alone.
+- N3 has no button-combo Android recovery UI and stock `/system/etc/upgrade.json`
+  sets `enable_storage_upgrading=disable`. When antirollback allows, use
+  official **DJI Assistant 2 (Consumer Drones Series)** Refresh/Downgrade to
+  restore a clean stock slot instead of editing eMMC partitions directly.
 
 ## G3 baked-card plan and optional generic hook
 
@@ -328,7 +362,8 @@ A hook-enabled G3 build:
 ## Optional host-side image helper
 
 `bake_overlay_into_ext4_copy(validated, source_image, dest_image,
-target_prefixes=...)` (and the `bake-overlay-ext4` CLI) copies the source
+target_prefixes=..., only_roots=...)` (and the `bake-overlay-ext4` CLI with
+optional `--only-root`) copies the source
 image to a temporary file next to `dest_image`, stages the overlay, replays
 `mkdir`/`write`/`sif`/`ea_set` commands with `debugfs`, verifies readback
 (hashes, owner/mode, `security.selinux`), re-checks preserved stock files,

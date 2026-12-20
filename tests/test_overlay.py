@@ -493,6 +493,143 @@ class OverlayExt4BakeTests(unittest.TestCase):
                     target_prefixes={"/vendor": "/", "/data": "/data"},
                 )
 
+    def test_data_only_bake_skips_unmapped_vendor_preserved_hashes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            overlay_root = tmp_path / "overlay"
+            manifest_path, _ = write_overlay(
+                overlay_root,
+                files=[
+                    {"target": "/data/app/file", "mode": "0640", "label": "system_data_file",
+                     "content": b"data-only"},
+                ],
+                dirs=[{"target": "/data/app", "mode": "0771", "label": "system_data_file"}],
+            )
+            profile = profile_data()
+            profile["custom_os"]["vendor"]["preserve_files_sha256"] = {
+                "lib64/gps.default.so": sha256(b"stock-gps")
+            }
+            validated = validate_overlay(manifest_path, overlay_root, profile_data=profile)
+            root_tree = tmp_path / "root-tree"
+            (root_tree / "data").mkdir(parents=True)
+            source_img = tmp_path / "root.ext4"
+            with source_img.open("wb") as handle:
+                handle.truncate(16 * 1024 * 1024)
+            subprocess.run(
+                ["mke2fs", "-q", "-F", "-t", "ext4", "-d", str(root_tree), str(source_img)],
+                check=True, capture_output=True,
+            )
+            dest_img = tmp_path / "root-baked.ext4"
+            report = bake_overlay_into_ext4_copy(
+                validated, source_img, dest_img,
+                target_prefixes={"/data": "/data"},
+            )
+            self.assertEqual(report["baked_roots"], ["/data"])
+            self.assertEqual(report["preserved"], [])
+            self.assertEqual(report["staged_files"], 1)
+            cat_data = subprocess.run(
+                ["debugfs", "-R", "cat /data/app/file", str(dest_img)],
+                check=True, capture_output=True,
+            ).stdout
+            self.assertEqual(cat_data, b"data-only")
+
+    def test_cli_bake_overlay_ext4_only_root_split_and_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            overlay_root = tmp_path / "overlay"
+            manifest_path, _ = write_overlay(
+                overlay_root,
+                files=[
+                    {"target": "/vendor/extra.so", "mode": "0755", "label": "vendor_file",
+                     "content": b"vendor-bin"},
+                    {"target": "/data/app/file", "mode": "0640", "label": "system_data_file",
+                     "content": b"data-bin"},
+                ],
+                dirs=[{"target": "/data/app", "mode": "0771", "label": "system_data_file"}],
+            )
+            vendor_tree = tmp_path / "vendor-tree"
+            vendor_tree.mkdir()
+            vendor_img = tmp_path / "vendor.ext4"
+            with vendor_img.open("wb") as handle:
+                handle.truncate(16 * 1024 * 1024)
+            subprocess.run(
+                ["mke2fs", "-q", "-F", "-t", "ext4", "-d", str(vendor_tree), str(vendor_img)],
+                check=True, capture_output=True,
+            )
+            root_tree = tmp_path / "root-tree"
+            (root_tree / ".n3-android-29024" / "data").mkdir(parents=True)
+            root_img = tmp_path / "root.ext4"
+            with root_img.open("wb") as handle:
+                handle.truncate(16 * 1024 * 1024)
+            subprocess.run(
+                ["mke2fs", "-q", "-F", "-t", "ext4", "-d", str(root_tree), str(root_img)],
+                check=True, capture_output=True,
+            )
+
+            # Without --only-root, mapping only /vendor fails closed on a combined overlay.
+            rc, _, err = run_cli(
+                "bake-overlay-ext4",
+                "--manifest", str(manifest_path),
+                "--overlay-root", str(overlay_root),
+                "--source-image", str(vendor_img),
+                "--dest-image", str(tmp_path / "fail-missing-root.ext4"),
+                "--map", "/vendor=/",
+            )
+            self.assertNotEqual(rc, 0)
+            self.assertIn("missing target prefix", err)
+
+            # Unknown or unmapped --only-root fails closed.
+            for bad_args in (
+                ("--only-root", "/unknown", "--map", "/vendor=/"),
+                ("--only-root", "/data", "--map", "/vendor=/"),
+            ):
+                rc, _, _ = run_cli(
+                    "bake-overlay-ext4",
+                    "--manifest", str(manifest_path),
+                    "--overlay-root", str(overlay_root),
+                    "--source-image", str(vendor_img),
+                    "--dest-image", str(tmp_path / "fail-bad-only-root.ext4"),
+                    *bad_args,
+                )
+                self.assertNotEqual(rc, 0)
+
+            # Split baking via CLI succeeds for /vendor and /data independently.
+            rc, out, err = run_cli(
+                "bake-overlay-ext4",
+                "--manifest", str(manifest_path),
+                "--overlay-root", str(overlay_root),
+                "--source-image", str(vendor_img),
+                "--dest-image", str(tmp_path / "vendor-baked.ext4"),
+                "--only-root", "/vendor",
+                "--map", "/vendor=/",
+                "--json",
+            )
+            self.assertEqual(rc, 0, err)
+            vrep = json.loads(out)
+            self.assertEqual(vrep["baked_roots"], ["/vendor"])
+            self.assertEqual(vrep["staged_files"], 1)
+
+            rc, out, err = run_cli(
+                "bake-overlay-ext4",
+                "--manifest", str(manifest_path),
+                "--overlay-root", str(overlay_root),
+                "--source-image", str(root_img),
+                "--dest-image", str(tmp_path / "root-baked.ext4"),
+                "--only-root", "/data",
+                "--map", "/data=/.n3-android-29024/data",
+                "--json",
+            )
+            self.assertEqual(rc, 0, err)
+            rrep = json.loads(out)
+            self.assertEqual(rrep["baked_roots"], ["/data"])
+            self.assertEqual(rrep["staged_files"], 1)
+            self.assertEqual(rrep["staged_dirs"], 1)
+            cat_data = subprocess.run(
+                ["debugfs", "-R", "cat /.n3-android-29024/data/app/file", str(tmp_path / "root-baked.ext4")],
+                check=True, capture_output=True,
+            ).stdout
+            self.assertEqual(cat_data, b"data-bin")
+
 
 class OverlayCliTests(unittest.TestCase):
     def test_cli_validate_overlay(self) -> None:

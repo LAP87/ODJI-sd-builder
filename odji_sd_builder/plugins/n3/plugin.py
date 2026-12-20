@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from ...core.artifacts import sha256_bytes
+from ...core.overlay import (
+    custom_os_plan_fields,
+    validate_custom_os_profile,
+    validate_overlay,
+)
 from ...core.plugin_api import (
     BuildError,
     BuildOptions,
@@ -17,11 +22,39 @@ from ...core.plugin_api import (
     StockValidationError,
 )
 from ...profile import Profile
+from .configs import resolve_custom_os_options
 from .constants import build_n3_profile
 from .fdt import build_sd_dtb, extract_forwarded_bootargs, parse_fdt
 from .kallsyms import decode_kallsyms
 from .payload import build_payload, resolve_root_uuid_and_attempt, resolve_selinux_mode
 from .stock import StockPaths, load_stock, resolve_stock
+
+_BOOL_TOKENS = {"", "0", "false", "no", "off", "none", "1", "true", "yes", "on"}
+
+
+def _validate_requested_overlay(options: dict, profile_data: dict):
+    """Validate a local overlay path supplied through build options (host-only)."""
+    paths: list[Path] = []
+    for key in ("overlay", "custom_os"):
+        value = options.get(key)
+        if value is None or isinstance(value, (bool, dict)):
+            continue
+        if isinstance(value, str):
+            if value.strip().lower() in _BOOL_TOKENS:
+                continue
+            paths.append(Path(value))
+        elif isinstance(value, Path):
+            paths.append(value)
+        else:
+            raise ValueError(f"{key} option must be a path, bool or mapping")
+    if not paths:
+        return None
+    resolved = {str(path.expanduser().resolve(strict=False)) for path in paths}
+    if len(resolved) > 1:
+        raise ValueError(f"conflicting overlay paths in options: {sorted(resolved)!r}")
+    return validate_overlay(
+        paths[0], options.get("overlay_root"), profile_data=profile_data or None
+    )
 
 
 class N3Plugin:
@@ -33,6 +66,8 @@ class N3Plugin:
         self, profile: Profile, paths: StockPaths
     ) -> tuple[Any, dict]:
         try:
+            if profile.data.get("custom_os") is not None:
+                validate_custom_os_profile(profile.data["custom_os"])
             build_profile = build_n3_profile(profile)
             stock = load_stock(paths, profile.data, build_profile)
         except (FileNotFoundError, ValueError) as exc:
@@ -76,6 +111,7 @@ class N3Plugin:
             "plugin": self.name,
             "stock_dir": str(paths.stock_dir),
             "verified": True,
+            "custom_os_configured": bool(profile.data.get("custom_os") is not None),
             "kernel_release": build_profile.kernel_release,
             "image_size": build_profile.layout.image_size,
             "init_capture_sha256": stock["init_capture_sha256"],
@@ -94,9 +130,37 @@ class N3Plugin:
         except FileNotFoundError as exc:
             raise StockValidationError(str(exc)) from exc
         build_profile, stock = self._profile_and_paths(profile, paths)
-        root_uuid, attempt = resolve_root_uuid_and_attempt(profile.data, opts.options)
-        selinux_mode = resolve_selinux_mode(opts.options, profile.data)
-        return {
+        options = dict(opts.options or {})
+        try:
+            root_uuid, attempt = resolve_root_uuid_and_attempt(profile.data, options)
+            selinux_mode = resolve_selinux_mode(options, profile.data)
+            custom_os_hook = resolve_custom_os_options(options, profile.data)
+            validated_overlay = _validate_requested_overlay(options, profile.data)
+        except (ValueError, FileNotFoundError) as exc:
+            raise BuildError(str(exc)) from exc
+        outputs = [
+            "Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid",
+            "sd-mount", "n3dm", "configs/*", "payload.sha256", "manifest.json",
+            "payload-report.json", "checksums.sha256",
+        ]
+        steps = [
+            "verify stock hashes, kernel kallsyms/init-text pins and stock FDT topology",
+            "reconstruct patched N3 kernel Image with selected root UUID/attempt",
+            "build SD DTB with eMMC disabled and stock bootargs forwarded",
+            "render sdsvc.x/fstab/vold/bootstrap configs from stock files",
+            "compile sd-mount and n3dm static AArch64 helpers with Zig",
+            "pack deterministic gzipped newc initramfs with Alpine BusyBox/musl + stock logo",
+            "write payload checksums and manifest",
+        ]
+        hook_plan = None
+        if custom_os_hook is not None:
+            preload_output = Path(custom_os_hook["preload"]).name
+            outputs.append(preload_output)
+            steps.insert(
+                5, f"compile generic custom-OS preload {preload_output} with Zig"
+            )
+            hook_plan = {**custom_os_hook, "preload_output": preload_output}
+        result = {
             "profile": profile.id,
             "plugin": self.name,
             "stock_dir": str(paths.stock_dir),
@@ -104,27 +168,19 @@ class N3Plugin:
             "root_uuid": str(root_uuid),
             "attempt": attempt,
             "selinux": selinux_mode,
+            "custom_os_hook": hook_plan,
             "kernel_release": build_profile.kernel_release,
             "subtree": build_profile.subtree_path,
             "stock_fdt_sha256": stock["stock_fdt_sha256"],
             "warm_kernel_sha256": stock["warm_kernel_sha256"],
             "init_capture_sha256": stock["init_capture_sha256"],
             "alpine_initramfs": str(paths.alpine_initramfs) if paths.alpine_initramfs else "fetch-at-build",
-            "outputs": [
-                "Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid",
-                "sd-mount", "n3dm", "configs/*", "payload.sha256", "manifest.json",
-                "payload-report.json", "checksums.sha256",
-            ],
-            "steps": [
-                "verify stock hashes, kernel kallsyms/init-text pins and stock FDT topology",
-                "reconstruct patched N3 kernel Image with selected root UUID/attempt",
-                "build SD DTB with eMMC disabled and stock bootargs forwarded",
-                "render sdsvc.x/fstab/vold/bootstrap configs from stock files",
-                "compile sd-mount and n3dm static AArch64 helpers with Zig",
-                "pack deterministic gzipped newc initramfs with Alpine BusyBox/musl + stock logo",
-                "write payload checksums and manifest",
-            ],
+            "outputs": outputs,
+            "steps": steps,
         }
+        if profile.data.get("custom_os") is not None or validated_overlay is not None:
+            result["custom_os"] = custom_os_plan_fields(profile.data, validated_overlay)
+        return result
 
     def build(self, profile: Profile, opts: BuildOptions) -> BuildResult:
         try:
@@ -132,7 +188,9 @@ class N3Plugin:
         except FileNotFoundError as exc:
             raise StockValidationError(str(exc)) from exc
         self._profile_and_paths(profile, paths)
+        options = dict(opts.options or {})
         try:
+            _validate_requested_overlay(options, profile.data)
             build_profile = build_n3_profile(profile)
             result = build_payload(
                 profile.data,
@@ -140,7 +198,7 @@ class N3Plugin:
                 paths,
                 opts.out_dir,
                 opts.work_dir,
-                opts.options,
+                options,
             )
         except (ValueError, FileNotFoundError) as exc:
             raise BuildError(str(exc)) from exc

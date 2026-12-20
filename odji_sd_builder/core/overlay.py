@@ -1649,6 +1649,7 @@ def bake_overlay_into_ext4_copy(
     dest_image: str | Path,
     *,
     target_prefixes: Mapping[str, str],
+    only_roots: Sequence[str] | None = None,
     overwrite: bool = False,
     debugfs: str = "debugfs",
     e2fsck: str | None = "e2fsck",
@@ -1657,9 +1658,11 @@ def bake_overlay_into_ext4_copy(
 
     ``target_prefixes`` maps logical roots (e.g. ``/vendor``, ``/data``) to
     in-image directories.  A prefix of ``/`` maps targets directly to the
-    image root (a dedicated vendor partition).  The source image is never
-    modified; work happens on a temporary copy next to ``dest_image`` which is
-    renamed only after debugfs and e2fsck verification succeed.
+    image root (a dedicated vendor partition).  When ``only_roots`` is given,
+    only entries below those roots are baked into this image copy (useful for
+    split-partition layouts).  The source image is never modified; work happens
+    on a temporary copy next to ``dest_image`` which is renamed only after
+    debugfs and e2fsck verification succeed.
     """
     debugfs_bin = _tool_path(debugfs)
     e2fsck_bin = _tool_path(e2fsck) if e2fsck else None
@@ -1685,9 +1688,31 @@ def bake_overlay_into_ext4_copy(
         prefixes[root] = prefix
     manifest = validated.manifest
     used_roots = sorted({item.root for item in (*manifest.files, *manifest.dirs)})
-    missing = [root for root in used_roots if root not in prefixes]
-    if missing:
-        raise OverlayError(f"missing target prefix for roots: {', '.join(missing)}")
+    if only_roots is not None:
+        if isinstance(only_roots, (str, bytes)) or not isinstance(only_roots, Sequence) or not only_roots:
+            raise OverlayError("only_roots must be a non-empty sequence of target roots")
+        selected: list[str] = []
+        for raw_root in only_roots:
+            root = _normalize_abs_path(raw_root, "only_roots")
+            if root not in validated.policy.roots:
+                raise OverlayError(f"unknown only_roots entry: {root}")
+            if root in selected:
+                raise OverlayError(f"duplicate only_roots entry: {root}")
+            selected.append(root)
+        missing = [root for root in selected if root not in prefixes]
+        if missing:
+            raise OverlayError(f"missing target prefix for only_roots: {', '.join(missing)}")
+        selected_set = set(selected)
+        active_roots = sorted(selected_set)
+        target_files = [item for item in manifest.files if item.root in selected_set]
+        target_dirs = [item for item in manifest.dirs if item.root in selected_set]
+    else:
+        missing = [root for root in used_roots if root not in prefixes]
+        if missing:
+            raise OverlayError(f"missing target prefix for roots: {', '.join(missing)}")
+        active_roots = used_roots
+        target_files = list(manifest.files)
+        target_dirs = list(manifest.dirs)
 
     def image_path(target: str) -> str:
         matches = [root for root in validated.policy.roots if _is_within(target, root)]
@@ -1723,15 +1748,15 @@ def bake_overlay_into_ext4_copy(
         try:
             # Require mapped root prefixes to exist as directories in the image;
             # create missing parent directories below them as needed.
-            for root in used_roots:
+            for root in active_roots:
                 if prefixes[root] != "/" and not _image_dir_exists(debugfs_bin, work_image, prefixes[root]):
                     raise OverlayError(
                         f"target prefix directory {prefixes[root]} not found in source image"
                     )
             wanted_dirs: set[str] = set()
-            for entry in manifest.dirs:
+            for entry in target_dirs:
                 wanted_dirs.add(image_path(entry.target))
-            for entry in manifest.files:
+            for entry in target_files:
                 parent = posixpath.dirname(image_path(entry.target))
                 while parent and parent != "/":
                     wanted_dirs.add(parent)
@@ -1756,7 +1781,7 @@ def bake_overlay_into_ext4_copy(
                     existing_dirs.add(path)
 
             commands: list[str] = []
-            for index, entry in enumerate(manifest.dirs):
+            for index, entry in enumerate(target_dirs):
                 ipath = image_path(entry.target)
                 commands.append(f"sif {ipath} mode 0{0o40000 | int(entry.mode, 8):o}")
                 commands.append(f"sif {ipath} uid {entry.uid}")
@@ -1764,7 +1789,7 @@ def bake_overlay_into_ext4_copy(
                 val_name = f"sel_dir_{index:05d}"
                 (tmp_dir / val_name).write_bytes(entry.selinux_context.encode() + b"\0")
                 commands.append(f"ea_set -f {val_name} {ipath} security.selinux")
-            for index, entry in enumerate(manifest.files):
+            for index, entry in enumerate(target_files):
                 ipath = image_path(entry.target)
                 existing = _image_file_type(debugfs_bin, work_image, ipath)
                 if existing is not None:
@@ -1788,6 +1813,8 @@ def bake_overlay_into_ext4_copy(
             # Verify preserved stock file hashes inside the image before/after.
             preserved_checks = []
             for root, rp in sorted(validated.policy.roots.items()):
+                if not rp.preserved_sha256 or root not in prefixes:
+                    continue
                 for rel, expected in sorted(rp.preserved_sha256.items()):
                     target = f"{root}/{rel}"
                     ipath = image_path(target)
@@ -1820,7 +1847,7 @@ def bake_overlay_into_ext4_copy(
                         "debugfs overlay replay failed: " + "; ".join(bad_lines[:10])
                     )
             # Readback checks: hashes, metadata and labels.
-            for entry in manifest.files:
+            for entry in target_files:
                 ipath = image_path(entry.target)
                 data = _debugfs_cat(debugfs_bin, work_image, ipath)
                 if sha256_bytes(data) != entry.sha256:
@@ -1871,18 +1898,19 @@ def bake_overlay_into_ext4_copy(
                 "dest_sha256": work_sha,
                 "dest_bytes": dest.stat().st_size,
                 "target_prefixes": prefixes,
+                "baked_roots": active_roots,
                 "manifest_sha256": validated.manifest_sha256,
                 "overlay_digest": validated.overlay_digest,
-                "staged_files": len(manifest.files),
-                "staged_dirs": len(manifest.dirs),
+                "staged_files": len(target_files),
+                "staged_dirs": len(target_dirs),
                 "image_paths": {
                     "files": [
                         {"target": entry.target, "image_path": image_path(entry.target)}
-                        for entry in manifest.files
+                        for entry in target_files
                     ],
                     "dirs": [
                         {"target": entry.target, "image_path": image_path(entry.target)}
-                        for entry in manifest.dirs
+                        for entry in target_dirs
                     ],
                 },
                 "preserved": preserved_checks,
