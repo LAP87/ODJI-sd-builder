@@ -63,6 +63,11 @@ class Profile:
     def kernel_release(self) -> str:
         return str(self.data["kernel_release"])
 
+    @property
+    def stock_hashes(self) -> dict[str, Any]:
+        hashes = self.data.get("stock_hashes")
+        return dict(hashes) if isinstance(hashes, dict) else {}
+
 
 def validate_profile(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):

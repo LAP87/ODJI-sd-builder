@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Second Sight contributors (adapted from earlynerd/second-sight).
+# See ATTRIBUTION.md and THIRD_PARTY_NOTICES.md.
+# G3ROOT only. The bootstrap establishes these bind mounts before DJI init.
+# source  mountpoint  type  mount flags  fs_mgr flags
+/data     /data       none  bind,rw,nosuid,nodev  defaults
+/cache    /cache      none  bind,rw,nosuid,nodev  defaults
+/blackbox /blackbox   none  bind,rw,nosuid,nodev  defaults

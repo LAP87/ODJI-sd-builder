@@ -1,0 +1,7476 @@
+{
+  "_license": "MIT",
+  "_attribution": "Adapted from earlynerd/second-sight (g3_sd_os/cold_state_rules.json), Copyright (c) 2026 Second Sight contributors; see plugins/g3/ATTRIBUTION.md and THIRD_PARTY_NOTICES.md.",
+  "supported_releases": [
+    "5.4.123-rt59-g9f5c230d0af7-ab35808",
+    "5.4.123-rt59-g4d0cc6697013-ab38460"
+  ],
+  "rule_count": 1254,
+  "rules": [
+    {
+      "symbol": "vdso_spec",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "vdso_spec",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_ops",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 72
+    },
+    {
+      "symbol": "cpu_hwcaps_ptrs",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_hwcaps_ptrs",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 104
+    },
+    {
+      "symbol": "cpu_hwcaps_ptrs",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 160
+    },
+    {
+      "symbol": "cpu_hwcaps_ptrs",
+      "field_offset": 352,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "handle_arch_irq",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "atomic_pool",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pcpu_unit_map",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pcpu_reserved_chunk",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pcpu_group_offsets",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pcpu_unit_offsets",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pcpu_slot",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "kmalloc_caches",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 56
+    },
+    {
+      "symbol": "kmalloc_caches",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 56
+    },
+    {
+      "symbol": "seq_file_cache",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "proc_inode_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "proc_dir_entry_cache",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sock_inode_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "net_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "net_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "peer_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "fn_alias_kmem",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "done.58268",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "bootcpu_valid",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "vmlist",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "boot_kmem_cache_node.46170",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 56
+    },
+    {
+      "symbol": "boot_kmem_cache_node.46170",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "boot_kmem_cache_node.46170",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "boot_kmem_cache_node.46170",
+      "field_offset": 280,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "boot_kmem_cache_node.46170",
+      "field_offset": 432,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "boot_kmem_cache.46169",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "boot_kmem_cache.46169",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "boot_kmem_cache.46169",
+      "field_offset": 280,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "boot_kmem_cache.46169",
+      "field_offset": 432,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "chosen_major_lsm",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ordered_lsms",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "last_lsm",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 12
+    },
+    {
+      "symbol": "arch_timers_present",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_stack",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16384
+    },
+    {
+      "symbol": "jiffies",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 4294937296
+    },
+    {
+      "symbol": "mod_tree",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "mod_tree",
+      "field_offset": 24,
+      "op": "fill",
+      "byte": 255,
+      "size": 8
+    },
+    {
+      "symbol": "mod_tree",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "nr_files",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "irq_checks",
+      "field_offset": 656,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "system_state",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 4
+    },
+    {
+      "symbol": "__cpu_online_mask",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "system_wq",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 72
+    },
+    {
+      "symbol": "rcu_scheduler_fully_active",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tick_do_timer_cpu",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 4294967294
+    },
+    {
+      "symbol": "__futex_data",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "have_canfork_callback",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 4
+    },
+    {
+      "symbol": "user_ns_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "softlockup_initialized",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "__per_cpu_offset",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "vmap_initialized",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "nr_swapper_spaces",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swapper_spaces",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "root_mem_cgroup",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_cgrp_subsys",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "memory_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "soft_limit_tree",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "fasync_cache",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dentry_hashtable",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "inode_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inode_hashtable",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mountpoint_hashtable",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mount_hashtable",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mnt_cache",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "bh_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "epi_cache",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "anon_inode_mnt",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "bvec_slabs",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "bvec_slabs",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "bvec_slabs",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "bvec_slabs",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ashmem_area_cachep",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "net_families",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "net_families",
+      "field_offset": 120,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "net_families",
+      "field_offset": 248,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "offload_base",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "nl_table",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 120,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 152,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 184,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "loggers",
+      "field_offset": 200,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ip_idents_mask",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "inet_offloads",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_offloads",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_offloads",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_offloads",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_offloads",
+      "field_offset": 376,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_protos",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_protos",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_protos",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet_protos",
+      "field_offset": 1088,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tcp_request_sock_ops",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tcp_metrics_hash",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "udp_busylocks",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "udplite_table",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "xfrm_policy_afinfo",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet6_offloads",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet6_offloads",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet6_offloads",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet6_offloads",
+      "field_offset": 344,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "inet6_offloads",
+      "field_offset": 480,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "argv_init",
+      "field_offset": 0,
+      "op": "rodata_str",
+      "value": "init"
+    },
+    {
+      "symbol": "argv_init",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "envp_init",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "rootfs_fs_type",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_task",
+      "field_offset": 984,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_task",
+      "field_offset": 1072,
+      "op": "sym_ptr",
+      "target": "init_mm",
+      "addend": 0
+    },
+    {
+      "symbol": "init_task",
+      "field_offset": 1272,
+      "op": "self_list"
+    },
+    {
+      "symbol": "kernel_step_hook",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "kernel_break_hook",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "fpsimd_cpu_pm_notifier_block",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "__cpu_logical_map",
+      "field_offset": 0,
+      "op": "fill",
+      "byte": 255,
+      "size": 32
+    },
+    {
+      "symbol": "mem_res",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "mem_res",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "undef_hook",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "mrs_hook",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "ssbs_emulation_hook",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpu_count",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "armv8_pmu_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "panic_notifier_list",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 440,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 456,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 480,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 496,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 536,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 560,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 576,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 680,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 696,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 800,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 816,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 920,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 936,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1000,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1016,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1040,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1056,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1080,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1096,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1120,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1200,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 1216,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 2160,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 2320,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 2480,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 2600,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 2616,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 3640,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 4280,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 4320,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 4400,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 4560,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 5200,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 6920,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 6960,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7000,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7040,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7080,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7120,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7160,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7200,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuhp_hp_states",
+      "field_offset": 7240,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "iomem_resource",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_user_ns",
+      "field_offset": 280,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_user_ns",
+      "field_offset": 296,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_user_ns",
+      "field_offset": 504,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "worker_pool_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "wq_subsys",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "wq_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "workqueues",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_pid_ns",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "init_pid_ns",
+      "field_offset": 112,
+      "op": "u32",
+      "value": 2147483648
+    },
+    {
+      "symbol": "init_pid_ns",
+      "field_offset": 120,
+      "op": "sym_ptr",
+      "target": "init_task",
+      "addend": 0
+    },
+    {
+      "symbol": "init_pid_ns",
+      "field_offset": 128,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_pid_ns",
+      "field_offset": 152,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "init_struct_pid",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "kmalloced_params",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_nsproxy",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "init_nsproxy",
+      "field_offset": 1,
+      "op": "zero",
+      "size": 1
+    },
+    {
+      "symbol": "init_nsproxy",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "die_chain",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "reboot_notifier_list",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "restart_handler_list",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hotplug_threads",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dji_khms_miscdevice",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "dji_khms_miscdevice",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_khms_miscdevice",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_kevent_miscdevice",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "dji_kevent_miscdevice",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "task_groups",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "cpu_cgrp_subsys",
+      "field_offset": 140,
+      "op": "zero",
+      "size": 12
+    },
+    {
+      "symbol": "cpu_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_legacy_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sd_ctl_dir",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "root_cpuacct",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 256
+    },
+    {
+      "symbol": "cpuacct_cgrp_subsys",
+      "field_offset": 140,
+      "op": "zero",
+      "size": 12
+    },
+    {
+      "symbol": "cpuacct_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 88,
+      "image_offset": 15802224,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 112,
+      "image_offset": 15802248,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 304,
+      "image_offset": 15802440,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 328,
+      "image_offset": 15802464,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 520,
+      "image_offset": 15802656,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 544,
+      "image_offset": 15802680,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 736,
+      "image_offset": 15802872,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 760,
+      "image_offset": 15802896,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 952,
+      "image_offset": 15803088,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 976,
+      "image_offset": 15803112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 1168,
+      "image_offset": 15803304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 1192,
+      "image_offset": 15803328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 1384,
+      "image_offset": 15803520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 1408,
+      "image_offset": 15803544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 1600,
+      "image_offset": 15803736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 1624,
+      "image_offset": 15803760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_dma_pm_qos",
+      "field_offset": 8,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "cpu_dma_pm_qos",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_dma_pm_qos",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pm_chain_head",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "wakelocks_lru_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "_printk_rb_wait",
+      "field_offset": 64,
+      "op": "self_list"
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 33,
+      "op": "u8",
+      "value": 252
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 34,
+      "op": "u8",
+      "value": 255
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 35,
+      "op": "u8",
+      "value": 255
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 36,
+      "op": "u32",
+      "value": 4294967295
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 40,
+      "op": "u64",
+      "value": 18446744073709550728
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 18446744073709550728
+    },
+    {
+      "symbol": "printk_rb",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sprint_rb",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sprint_rb",
+      "field_offset": 32,
+      "op": "u64",
+      "value": 18446744073709550728
+    },
+    {
+      "symbol": "sprint_rb",
+      "field_offset": 40,
+      "op": "u64",
+      "value": 18446744073709550728
+    },
+    {
+      "symbol": "sprint_rb",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 18446744073709550728
+    },
+    {
+      "symbol": "sprint_rb",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "irq_desc_tree",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gc_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "irq_domain_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "rcu_expedited_nesting",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "rcu_tasks_cbs_wq",
+      "field_offset": 64,
+      "op": "self_list"
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 56
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 120,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 144,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 240,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 320,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 384,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 448,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 600,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 680,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 912,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 960,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 968,
+      "op": "u64",
+      "value": 18446744073709550416
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 48
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 1024,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 1026,
+      "op": "zero",
+      "size": 1
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 1032,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 1120,
+      "op": "zero",
+      "size": 48
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 1280,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rcu_state",
+      "field_offset": 1296,
+      "op": "zero",
+      "size": 136
+    },
+    {
+      "symbol": "clocksource_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "clocksource_subsys",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "clocksource_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 216,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 320,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 336,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 400,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 472,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 560,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 608,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 672,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 704,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 808,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 872,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 920,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_clocksource",
+      "field_offset": 984,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "clocksource_jiffies",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "alarmtimer_rtc_interface",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "alarmtimer_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "clockevent_devices",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "clockevents_subsys",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "clockevents_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 112,
+      "op": "rodata_str",
+      "value": "broadcast"
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 216,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 320,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 336,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 400,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 472,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 560,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 608,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 672,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 704,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 808,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 872,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 920,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "tick_bc_dev",
+      "field_offset": 984,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "ce_broadcast_hrtimer",
+      "field_offset": 184,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "module_notify_list",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "modules",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "crashk_res",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "crashk_res",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 280,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 320,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 368,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 504,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 160
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 856,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 920,
+      "op": "zero",
+      "size": 48
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 1064,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 1104,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "cgrp_dfl_root",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 1624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 1840,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 2056,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup_base_files",
+      "field_offset": 2272,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 56
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 56,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 57,
+      "op": "zero",
+      "size": 1
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 88,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 152,
+      "op": "zero",
+      "size": 112
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_css_set",
+      "field_offset": 312,
+      "op": "self_list"
+    },
+    {
+      "symbol": "cgroup_hierarchy_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "css_serial_nr_next",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "css_set_count",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "cgroup2_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cgroup_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cgroup_roots",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "cpuset_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup1_base_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup1_base_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup1_base_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup1_base_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup1_base_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cgroup1_base_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "freezer_cgrp_subsys",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "freezer_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 88,
+      "image_offset": 15831832,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 112,
+      "image_offset": 15831856,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 304,
+      "image_offset": 15832048,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 328,
+      "image_offset": 15832072,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 520,
+      "image_offset": 15832264,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "files",
+      "field_offset": 544,
+      "image_offset": 15832288,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuset_rwsem",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpuset_cgrp_subsys",
+      "field_offset": 144,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpuset_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "top_cpuset",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 256
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dfl_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1384,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1600,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1816,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 1840,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2032,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2056,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2248,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2272,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2464,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2488,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2680,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2704,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2896,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "legacy_files",
+      "field_offset": 2920,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_cgrp_subsys",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "debug_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 1384,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 1600,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_legacy_files",
+      "field_offset": 1624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "kauditd_wait",
+      "field_offset": 64,
+      "op": "self_list"
+    },
+    {
+      "symbol": "kprobe_blacklist",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "cpu_pm_notifier_chain",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pmus",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "pmu_bus",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "perf_swevent",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "perf_swevent",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "perf_cpu_clock",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "perf_task_clock",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "perf_breakpoint",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "perf_breakpoint",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "oom_reaper_wait",
+      "field_offset": 64,
+      "op": "self_list"
+    },
+    {
+      "symbol": "shrinker_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "shrinker_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "shmem_swaplist",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "shmem_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "shepherd",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "shepherd",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "shepherd",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "shepherd",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2621440
+    },
+    {
+      "symbol": "shepherd",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "bdi_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "noop_backing_dev_info",
+      "field_offset": 144,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "noop_backing_dev_info",
+      "field_offset": 496,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "noop_backing_dev_info",
+      "field_offset": 592,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "noop_backing_dev_info",
+      "field_offset": 1040,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "noop_backing_dev_info",
+      "field_offset": 1232,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "slab_root_caches",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "slab_caches",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "list_lrus",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "workingset_shadow_shrinker",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "free_vmap_area_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "vmap_area_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_mm",
+      "field_offset": 64,
+      "op": "sym_ptr",
+      "target": "radix_tree_node_cachep",
+      "addend": 3064
+    },
+    {
+      "symbol": "init_mm",
+      "field_offset": 232,
+      "op": "self_list"
+    },
+    {
+      "symbol": "memblock",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memblock",
+      "field_offset": 56,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "memblock",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swap_active_head",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "ksm_thread_wait",
+      "field_offset": 64,
+      "op": "self_list"
+    },
+    {
+      "symbol": "swap_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swap_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swap_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swap_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swap_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "swap_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memsw_cgroup_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1384,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1600,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1816,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "memory_files",
+      "field_offset": 1840,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1384,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1600,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1816,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 1840,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2032,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2056,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2248,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2272,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2464,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2488,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2680,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2704,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2896,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 2920,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3352,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3568,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3784,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 3976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4000,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4216,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4432,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4648,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4840,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mem_cgroup_legacy_files",
+      "field_offset": 4864,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "zsmalloc_fs",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "delayed_fput_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "delayed_fput_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "delayed_fput_work",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "delayed_fput_work",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2097152
+    },
+    {
+      "symbol": "delayed_fput_work",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "unnamed_dev_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "super_blocks",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "formats",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "pipe_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "mnt_group_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mnt_id_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dirtytime_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "dirtytime_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "dirtytime_work",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "dirtytime_work",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2097152
+    },
+    {
+      "symbol": "dirtytime_work",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "init_fs",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "init_fs",
+      "field_offset": 72,
+      "op": "u32",
+      "value": 0
+    },
+    {
+      "symbol": "init_fs",
+      "field_offset": 76,
+      "op": "u8",
+      "value": 18
+    },
+    {
+      "symbol": "init_fs",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "nsfs",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "nullfs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "all_bdevs",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "bd_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "reaper_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "reaper_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "reaper_work",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "reaper_work",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2097152
+    },
+    {
+      "symbol": "reaper_work",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "anon_inode_fs_type",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "eventfd_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "aio_fs.47696",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dqcache_shrinker",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "proc_root",
+      "field_offset": 4,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "proc_root",
+      "field_offset": 152,
+      "op": "u8",
+      "value": 2
+    },
+    {
+      "symbol": "proc_root",
+      "field_offset": 184,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "proc_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "proc_inum_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sysctl_table_root",
+      "field_offset": 24,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "sysctl_table_root",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sysfs_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "configfs_root",
+      "field_offset": 24,
+      "op": "self_list"
+    },
+    {
+      "symbol": "configfs_root_group",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "configfs_root_group",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "configfs_root_group",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "configfs_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "devpts_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "ext2_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ext3_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ext4_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "ramfs_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "vfat_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "msdos_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "exfat_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tables",
+      "field_offset": 0,
+      "op": "sym_ptr",
+      "target": "default_table",
+      "addend": 0
+    },
+    {
+      "symbol": "table",
+      "field_offset": 56,
+      "image_offset": 15882104,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "table",
+      "field_offset": 56,
+      "image_offset": 15882168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "table",
+      "field_offset": 56,
+      "image_offset": 15882232,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "debug_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pstore_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pstore_console",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "ramoops_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "oops_cxt",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "init_ipc_ns",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 1
+    },
+    {
+      "symbol": "init_ipc_ns",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 1224
+    },
+    {
+      "symbol": "key_types_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "selinux_blob_sizes",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 24
+    },
+    {
+      "symbol": "selinux_blob_sizes",
+      "field_offset": 4,
+      "op": "u8",
+      "value": 16
+    },
+    {
+      "symbol": "selinux_blob_sizes",
+      "field_offset": 8,
+      "op": "u8",
+      "value": 104
+    },
+    {
+      "symbol": "selinux_blob_sizes",
+      "field_offset": 12,
+      "op": "u8",
+      "value": 8
+    },
+    {
+      "symbol": "selinux_blob_sizes",
+      "field_offset": 16,
+      "op": "u8",
+      "value": 4
+    },
+    {
+      "symbol": "sel_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "crypto_chain",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "crypto_alg_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "crypto_template_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "rsa",
+      "field_offset": 128,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "rsa",
+      "field_offset": 180,
+      "op": "zero",
+      "size": 4
+    },
+    {
+      "symbol": "rsa",
+      "field_offset": 440,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rsa_pkcs1pad_tmpl",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "jent_alg",
+      "field_offset": 128,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "jent_alg",
+      "field_offset": 180,
+      "op": "zero",
+      "size": 4
+    },
+    {
+      "symbol": "jent_alg",
+      "field_offset": 440,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ghash_alg",
+      "field_offset": 256,
+      "op": "zero",
+      "size": 36
+    },
+    {
+      "symbol": "ghash_alg",
+      "field_offset": 308,
+      "op": "zero",
+      "size": 4
+    },
+    {
+      "symbol": "ghash_alg",
+      "field_offset": 568,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "asymmetric_key_parsers",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "elv_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "blk_queue_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ext_devt_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "block_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "block_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "io_cgrp_subsys",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "io_cgrp_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "blkcg_legacy_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "blkcg_legacy_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "blkcg_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "blkcg_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 328,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 544,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 736,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 760,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 952,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 976,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1384,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1600,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1624,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1816,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "throtl_legacy_files",
+      "field_offset": 1840,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "seed_timer",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "percpu_counters",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "error_injection_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "ddebug_tables",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "sg_pools",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "sg_pools",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "sg_pools",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "sg_pools",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "sg_pools",
+      "field_offset": 144,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "madera_irq_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pinctrldev_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "pinctrl_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "pinctrl_maps",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "pcs_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "madera_pin_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gpio_devices",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "gpio_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gpio_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gpio_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gpio_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dwapb_gpio_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tps65912_gpio_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pwm_chips",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "pwm_tree",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pwm_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pwm_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_pwm_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "genericbl_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lm3630a_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pwm_backlight_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_c2d_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_c2d_vdev_device",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "dji_c2d_vdev_device",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "dji_dss_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "display_vdev_device",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "display_vdev_device",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "dji_display_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "disp_con_vdev_device",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "disp_con_vdev_device",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "dji_display_consumer",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_lcdc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dsi_output_funcs",
+      "field_offset": 56,
+      "op": "sym_ptr",
+      "target": "dsi_lcdc_set_timing",
+      "addend": 0
+    },
+    {
+      "symbol": "dsi_host_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_dsc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_bt_platform_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sn65dsi84_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "simple_panel_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spi_panel_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "panel_i2c_ctrl_driver",
+      "field_offset": 192,
+      "image_offset": 15986096,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lm3631_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gls_panel_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "panel_num.49616",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 3
+    },
+    {
+      "symbol": "bias_controller_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_dw_hdmi_platform_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "it66121_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "first.49692",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "etx_misc_device",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "etx_misc_device",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "iris6_output_funcs",
+      "field_offset": 136,
+      "op": "sym_ptr",
+      "target": "iris6_is_need_reset",
+      "addend": 0
+    },
+    {
+      "symbol": "iris_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plx_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "video_in_vdev_device",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "video_in_vdev_device",
+      "field_offset": 40,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "dji_video_in_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_vis_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mipi_in_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lt7911d_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "amba_bustype",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "of_clk_providers",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "clk_notifier_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "clk_disable_unused_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "clk_disable_unused_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "clk_disable_unused_work",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "clk_disable_unused_work",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2097152
+    },
+    {
+      "symbol": "clk_disable_unused_work",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "of_fixed_factor_clk_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "of_fixed_clk_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gpio_clk_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 128,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 208,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 248,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pll_platinfo",
+      "field_offset": 288,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "isp_clk_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dma_device_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 96,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unmap_pool",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dma_devclass",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dma_devclass",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dma_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "of_dma_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dw_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dw_axi_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "unrd_miscdev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "unrd_miscdev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "oct_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tzasc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tzasc_miscdev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "tzasc_miscdev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "noc_infos",
+      "field_offset": 144,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "noc_infos",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "noc_infos",
+      "field_offset": 208,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "data",
+      "field_offset": 0,
+      "image_offset": 16059512,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "data",
+      "field_offset": 48,
+      "image_offset": 16059560,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "data",
+      "field_offset": 784,
+      "image_offset": 16060296,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "data",
+      "field_offset": 816,
+      "image_offset": 16060328,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "pps_gpio_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_pm_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "power_monitor_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "noc_driver",
+      "field_offset": 176,
+      "image_offset": 16113352,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hwlock_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "reg_tracer_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_breakpoint_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "shared_mem_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rtos_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gimbal_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "fg_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "misc_fg_pm",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "misc_fg_pm",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "bwl_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "poweroff_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "noc_driver",
+      "field_offset": 176,
+      "image_offset": 16116432,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_bootmode_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_noc_qos_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "regulator_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "regulator_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "regulator_ena_gpio_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "regulator_init_complete_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "regulator_init_complete_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "regulator_init_complete_work",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "regulator_init_complete_work",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2097152
+    },
+    {
+      "symbol": "regulator_init_complete_work",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "regulator_coupler_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dummy_regulator_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "regulator_fixed_voltage_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "regulator_virtual_consumer_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "act8865_pmic_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lp8758_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lp8758_matches",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "lp8758_matches",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "lp8758_matches",
+      "field_offset": 96,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "lp8758_matches",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "tps62864_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "palmas_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pwm_regulator_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rt5801_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tps65912_regulator_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sgm_3804_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "reset_controller_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dji_reset_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tty_drivers",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "sysrq_handler",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "kbd_handler",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "kbd_led_triggers",
+      "field_offset": 1600,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "keyboard_tasklet",
+      "field_offset": 16,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "serial8250_reg",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "serial8250_reg",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "serial8250_isa_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "first.42898",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 1
+    },
+    {
+      "symbol": "dw8250_platform_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "devmem_fs_type",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "misc_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "mipi_dsi_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "boe_0196oled_driver",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_disp_subsys_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_vop_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_drm_dsi_host_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "component_list",
+      "field_offset": 0,
+      "image_offset": 16168088,
+      "op": "self_list"
+    },
+    {
+      "symbol": "masters",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 224
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 224,
+      "op": "u64",
+      "value": 16045567552327254016
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 232,
+      "op": "u64",
+      "value": 4294967295
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 240,
+      "op": "fill",
+      "byte": 255,
+      "size": 8
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 248,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 272,
+      "op": "u64",
+      "value": 1
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 280,
+      "op": "zero",
+      "size": 80
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 360,
+      "op": "fill",
+      "byte": 255,
+      "size": 8
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 368,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 384,
+      "op": "sym_ptr",
+      "target": "device_links_srcu_srcu_data",
+      "addend": 0
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 392,
+      "op": "zero",
+      "size": 120
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 512,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 520,
+      "op": "self_list"
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 536,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 560,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 568,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 584,
+      "op": "sym_ptr",
+      "target": "delayed_work_timer_fn",
+      "addend": 0
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 592,
+      "op": "u64",
+      "value": 2097152
+    },
+    {
+      "symbol": "device_links_srcu",
+      "field_offset": 600,
+      "op": "zero",
+      "size": 48
+    },
+    {
+      "symbol": "devlink_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "devlink_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "devlink_class_intf",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "defer_sync_state_count",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 1
+    },
+    {
+      "symbol": "syscore_ops_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 112,
+      "op": "rodata_str",
+      "value": "platform"
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 216,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 320,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 336,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 400,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 472,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 520,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 560,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 608,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 672,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 704,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 808,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 872,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 920,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "platform_bus",
+      "field_offset": 984,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "platform_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "platform_devid_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_subsys",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cpu_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "container_subsys",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "container_subsys",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "internal_fs_type",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dev_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dpm_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "wakeup_sources",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "wakeup_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "wakeup_count_wait_queue",
+      "field_offset": 64,
+      "op": "self_list"
+    },
+    {
+      "symbol": "gpd_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "of_genpd_providers",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "genpd_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "fw_shutdown_nb",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "zram_index_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "zram_control_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "zram_control_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tca9535_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "expand_gpio_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "expand_gpio_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "arm_coresight_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "applecp_dev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "applecp_dev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mfi_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "suspend_monitor_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gpio_wakeup_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "apm16d24_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "madera_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tps65912_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "palmas_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dma_buf_fs_type",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "shost_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "shost_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scsi_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sdev_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sdev_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scsi_dev_info_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "sd_template",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sd_disk_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sd_disk_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sg_interface",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "i2c_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "i2c_adapter_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dummy_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "i2c_dev_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dw_i2c_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dw_i2c_async_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spi_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spi_master_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spi_master_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spi_master_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spi_controller_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "spidev_spi_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "device_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dw_spi_mmio_driver",
+      "field_offset": 176,
+      "image_offset": 16196304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dw_spi_mmio_driver",
+      "field_offset": 176,
+      "image_offset": 16196584,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spislave_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spislave_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "spislave_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "syns_spi_slave_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "genphy_c45_driver",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "genphy_driver",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mdio_bus_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mdio_bus_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mdio_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "platform_fmb",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cdc_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "eem_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "net1080_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rndis_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cdc_subset_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cdc_ncm_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "qmi_wwan_driver",
+      "field_offset": 304,
+      "image_offset": 16202784,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "qmi_wwan_driver",
+      "field_offset": 304,
+      "image_offset": 16203416,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "qmi_wwan_driver",
+      "field_offset": 304,
+      "image_offset": 16204048,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uio_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uio_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uio_pdrv_genirq",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uio_dmem_genirq",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hub_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_bus_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usbfs_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_notifier_list",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_generic_driver",
+      "field_offset": 184,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "phy_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dji_otg_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "comp_phy_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dwc3_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dwc3_of_simple_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_xhci_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "acm_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "wdm_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_storage_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "usb_serial_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "option_1port_device",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "option_1port_device",
+      "field_offset": 208,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "apple_roleswitch_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "apple_roleswitch",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "apple_roleswitch",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "aoa_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "aoa_dev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "aoa_dev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "func_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "gadget_subsys",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "udc_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "ffs_devices",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "ffs_fs_type",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "typec_dji_notifier_list",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_typec_otg_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "fusb301_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hd3ss_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "redriver_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "wusb3801_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "aw35616_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "otg_mux_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "serio_bus",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "input_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "input_handler_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "input_dev_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "input_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "input_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "input_leds_handler",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "evdev_handler",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "gpio_keys_device_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "drv2625_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pwm_beeper_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rotary_encoder_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uinput_misc",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "uinput_misc",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lis3dsh_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lis3dsh_spi_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "l3gd20h_gyr_i2c_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "l3gd20h_gyr_spi_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "palmas_rtc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pcf85063_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "eagle_rtc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rv4162_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "media_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "video_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "video_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "video_tx_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "csi_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "gdc2_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mctf2_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "data_intf_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uio_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cam_vreg_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "st_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pg_dev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "pg_dev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "pr_dev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "pr_dev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dji_frog_dev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "dji_frog_dev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 840,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 1320,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 10800,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 10864,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 46816,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 54040,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 69336,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "plat_e3t",
+      "field_offset": 76784,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "e3t_camera_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ycc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ycc_dev",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "ycc_dev",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "vtx_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "cam_loader_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hardlink_drv_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "uvc_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "lock_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "media_runtime_device",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "media_runtime_device",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hwmon_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hwmon_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ddr_temp_monitor_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "freq_monitor_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "omc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hall_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "irq_hw_counter_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "iam_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ddr_trace_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "idm_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "thermal_governor_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "thermal_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "thermal_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "watchdog_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "watchdog_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "watchdog_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dw_wdt_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "_minor_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "_targets",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "global_queue",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dm_bufio_all_clients",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "opp_tables",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "cpufreq_governor_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "cpufreq_interface",
+      "field_offset": 16,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "cpufreq_policy_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "dt_cpufreq_platdrv",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_host_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_host_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_host_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sdio_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_pwrseq_simple_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_pwrseq_emmc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_driver",
+      "field_offset": 136,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_rpmb_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_rpmb_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "mmc_blk_ida",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sdhci_dji_emmc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sdhci_dji_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "trigger_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "scmi_protocols",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scmi_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scmi_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scmi_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "scmi_power_domain_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scmi_vendor_spec_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ddr_dfs_chain_head",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "scmi_perf_driver",
+      "field_offset": 168,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ddr_devfreq_profile",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "psci_sys_reset_nb",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ccree_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dwapb_timer_aon_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "arch_timer_uses_ppi",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 2
+    },
+    {
+      "symbol": "clocksource_counter",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hid_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hid_generic",
+      "field_offset": 360,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "hid_driver",
+      "field_offset": 304,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "aliases_lookup",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "eagle_ion_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ashmem_misc",
+      "field_offset": 0,
+      "op": "u32",
+      "value": 255
+    },
+    {
+      "symbol": "ashmem_misc",
+      "field_offset": 48,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "ashmem_shrinker",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "log_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "lowmem_shrinker",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "mbox_cons",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "ipcm_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "devfreq_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "devfreq_governor_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "eagle_freq_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "palmas_usb_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "iio_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "palmas_gpadc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "opt3001_driver",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "binder_shrinker",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "nvmem_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tee_bus_type",
+      "field_offset": 160,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "snd_control_ioctls",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "snd_control_compat_ioctls",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "snd_timer_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "snd_pcm_devices",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "component_list",
+      "field_offset": 0,
+      "image_offset": 17382672,
+      "op": "self_list"
+    },
+    {
+      "symbol": "soc_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "soc_dummy_driver",
+      "field_offset": 176,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "sock_fs_type",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "proto_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "net_namespace_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "first_device",
+      "field_offset": 0,
+      "op": "sym_ptr",
+      "target": "pernet_list",
+      "addend": 0
+    },
+    {
+      "symbol": "pernet_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_net",
+      "field_offset": 80,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_net",
+      "field_offset": 336,
+      "op": "self_list"
+    },
+    {
+      "symbol": "init_net",
+      "field_offset": 472,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "init_net",
+      "field_offset": 3064,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "dev_boot_phase",
+      "field_offset": 0,
+      "op": "u8",
+      "value": 1
+    },
+    {
+      "symbol": "rtnl_af_ops",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "linkwatch_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "linkwatch_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "linkwatch_work",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "linkwatch_work",
+      "field_offset": 80,
+      "op": "u32",
+      "value": 2097152
+    },
+    {
+      "symbol": "linkwatch_work",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "netlink_chain",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "genl_fam_idr",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "nfulnl_rtnl_notifier",
+      "field_offset": 8,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "tcp_cong_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 96,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 128,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 224,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 320,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 368,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 568,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "arp_tbl",
+      "field_offset": 664,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "inetaddr_chain",
+      "field_offset": 64,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 0,
+      "op": "u64",
+      "value": 68719476704
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 8,
+      "op": "self_list"
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 24,
+      "op": "sym_ptr",
+      "target": "check_lifetime",
+      "addend": 0
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 48,
+      "op": "u64",
+      "value": 16045481047390946048
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 56,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 72,
+      "op": "sym_ptr",
+      "target": "delayed_work_timer_fn",
+      "addend": 0
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 80,
+      "op": "u64",
+      "value": 2097152
+    },
+    {
+      "symbol": "check_lifetime_work",
+      "field_offset": 88,
+      "op": "zero",
+      "size": 48
+    },
+    {
+      "symbol": "xfrm4_dst_ops_template",
+      "field_offset": 120,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "xfrm_km_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "rfkill_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "rfkill_class",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "rfkill_class",
+      "field_offset": 112,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "module_bug_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "uevent_sock_list",
+      "field_offset": 0,
+      "op": "self_list"
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 0,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 32,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 72,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 104,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 144,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 192,
+      "op": "zero",
+      "size": 1136
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 1344,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 1408,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 1464,
+      "op": "zero",
+      "size": 88
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 1560,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 1736,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 1792,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 3008,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 3400,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 3456,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 4672,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 4992,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5056,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5072,
+      "op": "zero",
+      "size": 16
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5096,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5160,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5240,
+      "op": "zero",
+      "size": 40
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5288,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5352,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5440,
+      "op": "zero",
+      "size": 24
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5504,
+      "op": "zero",
+      "size": 80
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5696,
+      "op": "zero",
+      "size": 64
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5776,
+      "op": "zero",
+      "size": 80
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5864,
+      "op": "zero",
+      "size": 8
+    },
+    {
+      "symbol": "contig_page_data",
+      "field_offset": 5920,
+      "op": "zero",
+      "size": 32
+    },
+    {
+      "symbol": "watchdog_miscdev",
+      "field_offset": 24,
+      "op": "zero",
+      "size": 32
+    }
+  ]
+}

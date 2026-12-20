@@ -1,0 +1,366 @@
+"""N3 boot-payload assembly: Image, DTB, configs and initramfs rootfs.
+
+Adapted from the working N3 prototype (build_payload.py) and the N3-adapted
+earlynerd/second-sight (MIT) builder. Copyright (c) 2026 Second Sight
+contributors; see plugins/n3/NOTICE.md.
+
+All stock artifacts are supplied by the user and SHA-256 verified against the
+loaded profile; nothing proprietary is embedded in this package.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from hashlib import sha256
+from pathlib import Path
+from uuid import UUID
+
+from ...core.artifacts import sha256_bytes, sha256_file
+from ...core.cpio import pack_newc_gzip, read_cpio_newc
+from . import configs
+from .constants import ALPINE_INITRAMFS_URL, BuildProfile
+from .fdt import (
+    build_sd_dtb,
+    extract_forwarded_bootargs,
+    normalized_fdt_sha256,
+    parse_fdt,
+)
+from .kernel_build import build_kernel_image
+from .stock import StockPaths, load_stock
+from .zig_tools import compile_static_aarch64, find_zig
+
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+TEMPLATES_DIR = PACKAGE_DIR / "templates"
+
+# Deterministic placeholder used only for the optional assembler parity check.
+PLACEHOLDER_UUID = UUID("6e33524f-4f54-4430-8000-000000002902")
+EXPECTED_PARITY_SHA256 = "b8a9e5952c38238a22970b736d7fbdcfb2ff2ea55a5018b30a9fe4101793ce02"
+
+
+def _load_alpine_initramfs(paths: StockPaths, work_dir: Path) -> bytes:
+    if paths.alpine_initramfs is not None:
+        return paths.alpine_initramfs.read_bytes()
+    cache = work_dir / "alpine-initramfs-virt-aarch64"
+    if not cache.is_file():
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with urllib.request.urlopen(ALPINE_INITRAMFS_URL, timeout=60) as response:
+                cache.write_bytes(response.read())
+        except OSError as exc:
+            raise RuntimeError(
+                "Alpine initramfs-virt (open-source BusyBox/musl) is not present in "
+                f"{paths.stock_dir} and could not be downloaded from {ALPINE_INITRAMFS_URL}: {exc}. "
+                "Place alpine-initramfs-virt-aarch64 in the stock directory or pass "
+                "--option alpine_initramfs=/path/to/initramfs-virt."
+            ) from exc
+    return cache.read_bytes()
+
+
+def _compile_static(zig: Path, source: Path, output: Path, work_dir: Path) -> bytes:
+    # Keep Zig caches inside the caller-provided work directory.
+    os.environ.setdefault("ZIG_LOCAL_CACHE_DIR", str(work_dir / "zig-local"))
+    os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR", str(work_dir / "zig-global"))
+    return compile_static_aarch64(zig, source, output)
+
+
+def resolve_root_uuid_and_attempt(profile_data: dict, options: dict) -> tuple[UUID, str]:
+    pins = profile_data["stock_hashes"]
+    raw_uuid = options.get("root_uuid") or pins["example_root_uuid"]
+    root_uuid = UUID(str(raw_uuid))
+    if options.get("attempt"):
+        attempt = str(options["attempt"])
+        if not attempt or any(c not in "0123456789abcdefABCDEF" for c in attempt):
+            raise ValueError("attempt token override must be hexadecimal")
+        if len(attempt) < 16:
+            raise ValueError("attempt token override must be at least 16 hex characters")
+        return root_uuid, attempt
+    seed = str(pins.get("attempt", "n3sd-proto-0001"))
+    return root_uuid, sha256(f"{seed}:{root_uuid}".encode()).hexdigest()[:32]
+
+
+def build_payload(
+    profile_data: dict,
+    build_profile: BuildProfile,
+    paths: StockPaths,
+    out_dir: Path,
+    work_dir: Path,
+    options: dict,
+) -> dict:
+    """Build the N3 payload and return a manifest plus output path map."""
+    pins = profile_data["stock_hashes"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    stock = load_stock(paths, profile_data, build_profile)
+
+    zig = find_zig(options.get("zig"))
+    root_uuid, attempt = resolve_root_uuid_and_attempt(profile_data, options)
+
+    warm = paths.warm_kernel.read_bytes()
+    capture = paths.init_capture.read_bytes()
+    stock_fdt = paths.stock_fdt.read_bytes()
+
+    # 1. Optional assembler parity check against the validated N3 prototype hash.
+    parity_enabled = str(options.get("verify_parity", "1")).lower() not in {"0", "false", "no"}
+    parity_sha = None
+    if parity_enabled:
+        sub11_attempt = sha256(
+            (build_profile.build_incremental + build_profile.init_text_sha256).encode()
+        ).hexdigest()[:16]
+        parity_img, _, _ = build_kernel_image(
+            warm, capture, PLACEHOLDER_UUID, sub11_attempt, zig, profile=build_profile
+        )
+        parity_sha = sha256_bytes(parity_img)
+        if parity_sha != EXPECTED_PARITY_SHA256:
+            raise ValueError(
+                f"Zig parity mismatch: {parity_sha} != {EXPECTED_PARITY_SHA256}"
+            )
+
+    # 2. Real Image with the selected N3ROOT UUID and attempt token.
+    image, _, kernel_report = build_kernel_image(
+        warm, capture, root_uuid, attempt, zig, profile=build_profile
+    )
+    if len(image) != build_profile.layout.image_size:
+        raise ValueError("rebuilt kernel Image has unexpected size")
+    image_path = out_dir / "Image"
+    image_path.write_bytes(image)
+
+    # 3. Bootargs + DTB (only /chosen and eMMC node change).
+    forwarded = extract_forwarded_bootargs(stock_fdt)
+    forwarded_keys = {token.split("=", 1)[0] for token in forwarded}
+    missing_required = [
+        key for key in profile_data.get("required_bootargs", ()) if key not in forwarded_keys
+    ]
+    if missing_required:
+        raise ValueError(
+            f"stock FDT /chosen/bootargs lacks required bootargs: {', '.join(missing_required)}"
+        )
+    bootargs = " ".join([
+        "earlycon=uart8250,mmio32,0xf8020000",
+        "no_console_suspend",
+        "console=secS0",
+        "921600",
+        "rdinit=/init",
+        "maxcpus=4",
+        "loglevel=8",
+        "initcall_debug",
+        f"n3_attempt={attempt}",
+        "initcall_blacklist=kpanic_init,dji_minidump_init",
+        "lsm=lockdown,yama,loadpin,safesetid,integrity,selinux",
+        "enforcing=1",
+        "security=selinux",
+        "audit=1",
+        "androidboot.selinux=enforcing",
+        "androidboot.init_rc=/sdsvc.x",
+        "panic=3",
+        "splashboot=zv900",
+        "androidboot.hardware=e3t",
+        *forwarded,
+    ])
+    dtb, dtb_rep = build_sd_dtb(stock_fdt, bootargs, profile=build_profile)
+    staged = parse_fdt(dtb)
+    stock_nodes = parse_fdt(stock_fdt)
+    if staged["/chosen"]["props"]["bootargs"].rstrip(b"\0").decode() != bootargs:
+        raise ValueError("staged DTB bootargs mismatch")
+    if staged["/soc/ahb@f0000000/dwmmc0@f9300000"]["props"].get("status", b"").rstrip(b"\0").decode() != "disabled":
+        raise ValueError("staged DTB did not disable internal eMMC")
+    if staged["/soc/ahb@f0000000/dwsd0@f9304000"]["props"].get("status", b"").rstrip(b"\0").decode() != "okay":
+        raise ValueError("staged DTB changed SD controller status")
+    if not all(
+        staged[path] == stock_nodes[path]
+        for path in stock_nodes
+        if path not in ("/chosen", "/soc/ahb@f0000000/dwmmc0@f9300000")
+    ):
+        raise ValueError("staged DTB changed nodes other than /chosen and eMMC")
+    if normalized_fdt_sha256(stock_fdt) != pins["stock_fdt_normalized_sha256"]:
+        raise ValueError("stock FDT normalized SHA-256 mismatch")
+    (out_dir / "retail-ram.dtb").write_bytes(dtb)
+    (out_dir / "bootargs").write_text(bootargs + "\n", encoding="ascii")
+    (out_dir / "root_uuid").write_text(str(root_uuid) + "\n", encoding="ascii")
+
+    # 4. N3 configs + bootstrap rendered with the selected UUID and attempt.
+    sdsvc = configs.generate_sdsvc(stock, profile_data)
+    dvr = configs.generate_dvr_storage_json(stock)
+    sd_fstab, vold_fstab, early_rc = configs.generate_fstab_files(stock, TEMPLATES_DIR)
+    bootstrap = configs.render_bootstrap(
+        sdsvc, sd_fstab, early_rc, dvr, stock, TEMPLATES_DIR, profile_data,
+        root_uuid=str(root_uuid), attempt=attempt,
+    )
+    if str(root_uuid).encode() not in bootstrap or attempt.encode() not in bootstrap:
+        raise ValueError("rendered bootstrap lacks root UUID or attempt token")
+    if b"@ROOT_UUID@" in bootstrap or b"@ATTEMPT@" in bootstrap:
+        raise ValueError("rendered bootstrap still contains placeholders")
+
+    cfg_dir = out_dir / "configs"
+    cfg_dir.mkdir(exist_ok=True)
+    files_cfg = {
+        "sdsvc.x": sdsvc,
+        "fstab.e3t": sd_fstab,
+        "vold.fstab": vold_fstab,
+        "init.mount.rc": early_rc,
+        "media_storage_conf.json": dvr,
+        "sd_android_bootstrap.sh": bootstrap,
+        "sd_android_vold.sh": (TEMPLATES_DIR / "sd_android_vold.sh").read_bytes().replace(b"\r\n", b"\n"),
+        "sd_android_vendor.sh": (TEMPLATES_DIR / "sd_android_vendor.sh").read_bytes().replace(b"\r\n", b"\n"),
+        "n3-vold.fstab": vold_fstab,
+    }
+    for name, data in files_cfg.items():
+        (cfg_dir / name).write_bytes(data)
+
+    stock_contexts = stock["plat_file_contexts"].decode("utf-8")
+    oldctx = "/mnt/media_rw(/.*)?\t\tu:object_r:mnt_media_rw_file:s0\n"
+    if stock_contexts.count(oldctx) != 1:
+        raise ValueError("stock plat_file_contexts lacks unique /mnt/media_rw rule")
+    file_contexts = stock_contexts.replace(
+        oldctx, oldctx + "/mnt/media_rw/sdcard0\t\tu:object_r:tmpfs:s0\n", 1
+    ).encode("utf-8")
+
+    # 5. Compile static AArch64 helpers with Zig.
+    sd_mount_path = out_dir / "sd-mount"
+    sd_mount = _compile_static(
+        zig, TEMPLATES_DIR / "sd_android_mount.c", sd_mount_path, work_dir
+    )
+    n3dm_path = out_dir / "n3dm"
+    n3dm = _compile_static(zig, TEMPLATES_DIR / "n3dm.c", n3dm_path, work_dir)
+
+    # 6. Extract open-source Alpine busybox/musl from cached/downloaded initramfs.
+    alpine_entries = read_cpio_newc(_load_alpine_initramfs(paths, work_dir))
+    try:
+        busybox = alpine_entries["bin/busybox"][1]
+        musl = alpine_entries["lib/ld-musl-aarch64.so.1"][1]
+    except KeyError as exc:
+        raise ValueError(f"Alpine initramfs missing expected member: {exc}") from exc
+    if busybox[:4] != b"\x7fELF" or musl[:4] != b"\x7fELF":
+        raise ValueError("Alpine busybox/musl are not ELF binaries")
+    logo = stock["logo"]
+    if sha256_bytes(logo) != pins["stock_logo_sha256"]:
+        raise ValueError("stock logo SHA-256 mismatch")
+
+    # 7. Pack deterministic rootfs.cpio.gz.
+    entries = [
+        ("bin", 0o040755, b"", (0, 0)),
+        ("bin/busybox", 0o100755, busybox, (0, 0)),
+        ("lib", 0o040755, b"", (0, 0)),
+        ("lib/ld-musl-aarch64.so.1", 0o100755, musl, (0, 0)),
+        ("dev", 0o040755, b"", (0, 0)),
+        ("dev/console", 0o020600, b"", (5, 1)),
+        ("dev/kmsg", 0o020600, b"", (1, 11)),
+        ("proc", 0o040755, b"", (0, 0)),
+        ("sys", 0o040755, b"", (0, 0)),
+        ("newroot", 0o040755, b"", (0, 0)),
+        ("n3card", 0o040755, b"", (0, 0)),
+        ("n3readonly", 0o040755, b"", (0, 0)),
+        ("init", 0o100755, bootstrap, (0, 0)),
+        ("logo", 0o100644, logo, (0, 0)),
+        ("bin/sd-mount", 0o100755, sd_mount, (0, 0)),
+        ("n3dm", 0o100755, n3dm, (0, 0)),
+        ("bin/sd-vold-setup", 0o100644, files_cfg["sd_android_vold.sh"], (0, 0)),
+        ("bin/sd-vendor-setup", 0o100644, files_cfg["sd_android_vendor.sh"], (0, 0)),
+        ("n3-plat_file_contexts", 0o100644, file_contexts, (0, 0)),
+        ("n3-vold.fstab", 0o100644, vold_fstab, (0, 0)),
+        ("n3-media_storage_conf.json", 0o100644, dvr, (0, 0)),
+        ("n3-sdsvc.x", 0o100644, sdsvc, (0, 0)),
+    ]
+    archive = pack_newc_gzip(entries)
+    (out_dir / "rootfs.cpio.gz").write_bytes(archive)
+    parsed = read_cpio_newc(archive)
+    if set(parsed) != {entry[0] for entry in entries}:
+        raise ValueError("rootfs cpio readback member set mismatch")
+    if parsed["init"][1] != bootstrap or parsed["bin/sd-mount"][1] != sd_mount:
+        raise ValueError("rootfs cpio readback payload mismatch")
+    if parsed["n3dm"][1] != n3dm or parsed["n3-plat_file_contexts"][1] != file_contexts:
+        raise ValueError("rootfs cpio readback helper mismatch")
+    if parsed["dev/console"][0] != 0o020600 or parsed["lib/ld-musl-aarch64.so.1"][1] != musl:
+        raise ValueError("rootfs cpio readback mode/library mismatch")
+    if "vendor/firmware/iris" in parsed:
+        raise ValueError("unexpected G3 iris firmware member in N3 initramfs")
+
+    payload_names = ("Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid")
+    (out_dir / "payload.sha256").write_text(
+        "".join(f"{sha256_file(out_dir / name)}  {name}\n" for name in payload_names),
+        encoding="ascii",
+    )
+
+    manifest = {
+        "scope": "N3 build 29024 SD OS boot payload (real card UUID, Enforcing)",
+        "root_uuid": str(root_uuid),
+        "attempt": attempt,
+        "fixture_id": pins["fixture_id"],
+        "subtree": pins["subtree_path"],
+        "bootargs": bootargs,
+        "forwarded_bootargs": forwarded,
+        "files": {},
+        "kernel": {
+            "image_sha256": sha256_bytes(image),
+            "image_bytes": len(image),
+            "build": kernel_report,
+        },
+        "dtb": {
+            "sha256": sha256_bytes(dtb),
+            "bytes": len(dtb),
+            "stock_normalized_sha256": normalized_fdt_sha256(stock_fdt),
+            "report": dtb_rep,
+        },
+        "initramfs": {
+            "sha256": sha256_bytes(archive),
+            "bytes": len(archive),
+            "bootstrap_sha256": sha256_bytes(bootstrap),
+            "sd_mount_sha256": sha256_bytes(sd_mount),
+            "n3dm_sha256": sha256_bytes(n3dm),
+            "plat_file_contexts_sha256": sha256_bytes(file_contexts),
+            "busybox_sha256": sha256_bytes(busybox),
+            "musl_sha256": sha256_bytes(musl),
+            "logo_sha256": sha256_bytes(logo),
+            "sdsvc_sha256": sha256_bytes(sdsvc),
+            "vold_fstab_sha256": sha256_bytes(vold_fstab),
+            "media_storage_conf_sha256": sha256_bytes(dvr),
+            "sd_vold_setup_sha256": sha256_bytes(files_cfg["sd_android_vold.sh"]),
+            "sd_vendor_setup_sha256": sha256_bytes(files_cfg["sd_android_vendor.sh"]),
+        },
+        "zig_parity_sha256": parity_sha,
+        "checks": {
+            "zig_parity_ok": parity_sha == EXPECTED_PARITY_SHA256 if parity_enabled else None,
+            "dtb_only_chosen_and_emmc_changed": True,
+            "dtb_eMMC_disabled": True,
+            "dtb_dwsd0_okay": True,
+            "bootstrap_real_uuid": True,
+            "initramfs_readback_ok": True,
+        },
+    }
+    for name in ("Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid", "sd-mount", "payload.sha256"):
+        manifest["files"][name] = {
+            "bytes": (out_dir / name).stat().st_size,
+            "sha256": sha256_file(out_dir / name),
+        }
+    (out_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    (out_dir / "payload-report.json").write_text(
+        json.dumps(kernel_report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    lines = []
+    for name in (
+        "Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid",
+        "sd-mount", "payload.sha256", "manifest.json",
+    ):
+        lines.append(f"{sha256_file(out_dir / name)}  {name}")
+    (out_dir / "checksums.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    output_files = {
+        "Image": out_dir / "Image",
+        "retail-ram.dtb": out_dir / "retail-ram.dtb",
+        "rootfs.cpio.gz": out_dir / "rootfs.cpio.gz",
+        "bootargs": out_dir / "bootargs",
+        "root_uuid": out_dir / "root_uuid",
+        "sd-mount": out_dir / "sd-mount",
+        "n3dm": out_dir / "n3dm",
+        "payload.sha256": out_dir / "payload.sha256",
+        "manifest.json": out_dir / "manifest.json",
+        "payload-report.json": out_dir / "payload-report.json",
+        "checksums.sha256": out_dir / "checksums.sha256",
+    }
+    for name in files_cfg:
+        output_files[f"configs/{name}"] = cfg_dir / name
+    return {"manifest": manifest, "files": output_files, "stock": stock}

@@ -1,0 +1,5 @@
+# N3ROOT only. The N3 bootstrap establishes these bind mounts before DJI init.
+# source  mountpoint  type  mount flags  fs_mgr flags
+/data     /data       none  bind,rw,nosuid,nodev  defaults
+/cache    /cache      none  bind,rw,nosuid,nodev  defaults
+/blackbox /blackbox   none  bind,rw,nosuid,nodev  defaults

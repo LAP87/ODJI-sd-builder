@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Second Sight contributors (adapted from earlynerd/second-sight).
+# See ATTRIBUTION.md and THIRD_PARTY_NOTICES.md.
+# DJI init reads this file before the selected Android init RC.
+# The SD bootstrap already mounts the root, data, cache, and blackbox.

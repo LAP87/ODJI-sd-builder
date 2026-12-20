@@ -1,0 +1,23 @@
+# N3 plugin attribution / third-party notices
+
+The N3 kernel/DTB/config builder in this package is adapted from and builds on
+the MIT-licensed Second Sight work by earlynerd and contributors:
+
+- Project: [earlynerd/second-sight](https://github.com/earlynerd/second-sight)
+- Copyright (c) 2026 Second Sight contributors
+- License: MIT
+
+The adapted pieces include `constants.py` (N3 layout/profile derivation),
+`cold_state.py` + `cold_state_rules.json` + `cold_state_overrides.json`,
+`kallsyms.py`, `fdt.py`, `kernel_build.py`, `zig_tools.py`, `asm/*.S`, and
+portions of the N3 config/template helpers (`configs.py`, `templates/`,
+`payload.py`). The N3 build 29024 layout values, symbol aliases, service
+selection and cold-state overrides come from ODJI's N3 SD-card OS findings.
+
+The full MIT license text is reproduced in the repository root
+`THIRD_PARTY_NOTICES.md` and `LICENSE`.
+
+No DJI firmware, binaries, decompiled code, device serials or keys are stored
+in this package. Stock system/vendor/rootfs/kernel/FDT inputs are supplied by
+the user locally and verified against the loaded profile's pinned SHA-256
+hashes.

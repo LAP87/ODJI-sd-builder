@@ -9,10 +9,21 @@ description = "Goggle- and firmware-agnostic MIT-licensed SD-card OS builder for
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pyelftools>=0.31",
+]
 
 [project.scripts]
 odji-sd-builder = "odji_sd_builder.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["odji_sd_builder*"]
+
+[tool.setuptools.package-data]
+"odji_sd_builder.plugins.n3" = [
+    "NOTICE.md",
+    "asm/*.S",
+    "templates/*",
+    "cold_state_rules.json",
+    "cold_state_overrides.json",
+]

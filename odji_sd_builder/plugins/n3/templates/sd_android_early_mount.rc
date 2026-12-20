@@ -1,0 +1,4 @@
+# N3 SD OS comment-only replacement for stock /system/etc/mount/init.mount.rc.
+# The N3 bootstrap already mounted N3ROOT, N3VENDOR and N3VIDEO and bound data,
+# cache, blackbox, cali and factory_data before switch_root; stock pre_mount_all
+# must never run (no eMMC /dev/block/by-name symlinks or fs_mgr mounts).

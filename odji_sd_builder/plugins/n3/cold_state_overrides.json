@@ -1,0 +1,230 @@
+{
+  "5.4.123-rt59-g9f5c230d0af7-ab29024": {
+    "description": "N3 build 29024 adaptation of the G3 cold-state rule set. Aliases live in PROFILE_29024.symbol_aliases; remaps cover the 39 image_offset rules bound to anonymous/duplicate G3 statics, and skips are G3-only symbols absent from N3.",
+    "skip_rule_symbols": [
+      "etx_misc_device",
+      "first.49692",
+      "iris6_output_funcs",
+      "iris_driver",
+      "plx_i2c_driver",
+      "zram_control_class",
+      "zram_index_idr",
+      "init_task"
+    ],
+    "image_offset_remaps": [
+      {
+        "symbol": "component_list",
+        "source_base": "0xf6b498",
+        "target_base": "0xf36610"
+      },
+      {
+        "symbol": "component_list",
+        "source_base": "0x1093d10",
+        "target_base": "0x105eb90"
+      },
+      {
+        "symbol": "data",
+        "source_base": "0xf50c78",
+        "target_base": "0xf1bdf0"
+      },
+      {
+        "symbol": "dw_spi_mmio_driver",
+        "source_base": "0xf72220",
+        "target_base": "0xf3d008"
+      },
+      {
+        "symbol": "dw_spi_mmio_driver",
+        "source_base": "0xf72338",
+        "target_base": "0xf3d120"
+      },
+      {
+        "symbol": "files",
+        "source_base": "0xf11f18",
+        "target_base": "0xee1fe8"
+      },
+      {
+        "symbol": "files",
+        "source_base": "0xf192c0",
+        "target_base": "0xee9380"
+      },
+      {
+        "symbol": "noc_driver",
+        "source_base": "0xf5de18",
+        "target_base": "0xf28f90"
+      },
+      {
+        "symbol": "noc_driver",
+        "source_base": "0xf5ea20",
+        "target_base": "0xf29b98"
+      },
+      {
+        "symbol": "panel_i2c_ctrl_driver",
+        "source_base": "0xf3ecf0",
+        "target_base": "0xf0ec48"
+      },
+      {
+        "symbol": "qmi_wwan_driver",
+        "source_base": "0xf73af0",
+        "target_base": "0xf3e8d8"
+      },
+      {
+        "symbol": "qmi_wwan_driver",
+        "source_base": "0xf73d68",
+        "target_base": "0xf3eb50"
+      },
+      {
+        "symbol": "qmi_wwan_driver",
+        "source_base": "0xf73fe0",
+        "target_base": "0xf3edc8"
+      },
+      {
+        "symbol": "table",
+        "source_base": "0xf25740",
+        "target_base": "0xef5800"
+      },
+      {
+        "symbol": "table",
+        "source_base": "0xf25780",
+        "target_base": "0xef5840"
+      },
+      {
+        "symbol": "table",
+        "source_base": "0xf257c0",
+        "target_base": "0xef5880"
+      }
+    ],
+    "extra_rules": [
+      {
+        "symbol": "aw99703_i2c_driver",
+        "field_offset": 192,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "_dm_misc",
+        "field_offset": 0,
+        "op": "u32",
+        "value": 255
+      },
+      {
+        "symbol": "_dm_misc",
+        "field_offset": 48,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "rfkill_miscdev",
+        "field_offset": 0,
+        "op": "u32",
+        "value": 255
+      },
+      {
+        "symbol": "rfkill_miscdev",
+        "field_offset": 48,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "leds_list",
+        "field_offset": 0,
+        "op": "self_list"
+      },
+      {
+        "symbol": "rcu_state",
+        "field_offset": 160,
+        "op": "zero",
+        "size": 24
+      },
+      {
+        "symbol": "pinctrl_device",
+        "field_offset": 0,
+        "op": "u32",
+        "value": 255
+      },
+      {
+        "symbol": "pinctrl_device",
+        "field_offset": 24,
+        "op": "zero",
+        "size": 16
+      },
+      {
+        "symbol": "pinctrl_device",
+        "field_offset": 48,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 984,
+        "op": "zero",
+        "size": 32
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 1016,
+        "op": "self_list"
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 1072,
+        "op": "zero",
+        "size": 24
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 1096,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 1104,
+        "op": "sym_ptr",
+        "target": "init_mm",
+        "addend": 0
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 1272,
+        "op": "zero",
+        "size": 16
+      },
+      {
+        "symbol": "init_task",
+        "field_offset": 1304,
+        "op": "self_list"
+      },
+      {
+        "symbol": "init_mm",
+        "field_offset": 64,
+        "op": "sym_ptr",
+        "target": "radix_tree_node_cachep",
+        "addend": 3576
+      },
+      {
+        "symbol": "fb_notifier_list",
+        "field_offset": 64,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "evbug_handler",
+        "field_offset": 88,
+        "op": "zero",
+        "size": 32
+      },
+      {
+        "symbol": "__stack_chk_guard",
+        "field_offset": 0,
+        "op": "zero",
+        "size": 8
+      },
+      {
+        "symbol": "ptr_key",
+        "field_offset": 0,
+        "op": "zero",
+        "size": 16
+      }
+    ]
+  }
+}

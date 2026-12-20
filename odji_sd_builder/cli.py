@@ -5,9 +5,13 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
+from typing import Any
 
-from .profile import ProfileError, find_profile, list_profiles, load_profile
+from .core.plugin_api import BuildOptions, PluginError
+from .core.registry import load_plugin
+from .profile import Profile, ProfileError, find_profile, list_profiles, load_profile
 
 REPO_PROFILES = Path(__file__).resolve().parent.parent / "profiles"
 
@@ -17,8 +21,47 @@ def profiles_dir() -> Path:
     return Path(override) if override else REPO_PROFILES
 
 
+def _load_profiles(args: argparse.Namespace) -> list[Profile]:
+    return list_profiles(Path(args.profiles_dir or profiles_dir()))
+
+
+def _selected_profile(args: argparse.Namespace) -> Profile:
+    return find_profile(_load_profiles(args), args.profile)
+
+
+def _parse_options(pairs: list[str] | None) -> dict[str, Any]:
+    options: dict[str, Any] = {}
+    for item in pairs or []:
+        if "=" not in item:
+            raise ValueError(f"--option expects KEY=VALUE, got {item!r}")
+        key, value = item.split("=", 1)
+        key = key.strip()
+        if not key:
+            raise ValueError(f"empty --option key in {item!r}")
+        options[key] = value
+    return options
+
+
+def _build_options(args: argparse.Namespace, profile: Profile) -> BuildOptions:
+    options = _parse_options(getattr(args, "option", None))
+    if getattr(args, "root_uuid", None):
+        options["root_uuid"] = args.root_uuid
+    if getattr(args, "attempt", None):
+        options["attempt"] = args.attempt
+    if getattr(args, "zig", None):
+        options["zig"] = args.zig
+    out_dir = Path(args.out) if getattr(args, "out", None) else Path(".")
+    work_dir = Path(args.work) if getattr(args, "work", None) else out_dir / ".work"
+    return BuildOptions(
+        stock_dir=Path(args.stock),
+        work_dir=work_dir,
+        out_dir=out_dir,
+        options=options,
+    )
+
+
 def cmd_list_profiles(args: argparse.Namespace) -> int:
-    profiles = list_profiles(Path(args.profiles_dir or profiles_dir()))
+    profiles = _load_profiles(args)
     if args.json:
         print(json.dumps([
             {
@@ -38,8 +81,7 @@ def cmd_list_profiles(args: argparse.Namespace) -> int:
 
 
 def cmd_show_profile(args: argparse.Namespace) -> int:
-    profiles = list_profiles(Path(args.profiles_dir or profiles_dir()))
-    p = find_profile(profiles, args.id)
+    p = find_profile(_load_profiles(args), args.id)
     print(json.dumps(p.data, indent=2, sort_keys=True))
     return 0
 
@@ -48,6 +90,114 @@ def cmd_validate_profile(args: argparse.Namespace) -> int:
     p = load_profile(Path(args.path))
     print(f"OK {p.id}: family={p.family} device={p.device} fw={p.firmware_version} build={p.build_incremental} status={p.status}")
     return 0
+
+
+def cmd_list_plugins(args: argparse.Namespace) -> int:
+    from .plugins import describe_plugins
+
+    plugins = describe_plugins()
+    if args.json:
+        print(json.dumps(plugins, indent=2, sort_keys=True))
+    else:
+        for p in plugins:
+            print(f"{p.get('name', '?'):6} {p.get('status', '?'):8} {', '.join(p.get('devices', []))}")
+    return 0
+
+
+def cmd_validate_stock(args: argparse.Namespace) -> int:
+    profile = _selected_profile(args)
+    plugin = load_plugin(profile.plugin)
+    report = plugin.validate_stock(profile, Path(args.stock))
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True, default=str))
+    else:
+        print(
+            f"OK {profile.id} stock verified ({plugin.name}): "
+            f"kernel={report.get('kernel_release')} modules={report.get('modules')}"
+            if isinstance(report, dict)
+            else f"OK {profile.id} stock verified ({plugin.name})"
+        )
+    return 0
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    profile = _selected_profile(args)
+    plugin = load_plugin(profile.plugin)
+    opts = _build_options(args, profile)
+    plan_fn = getattr(plugin, "plan", None)
+    if callable(plan_fn):
+        plan = plan_fn(profile, opts)
+    else:
+        report = plugin.validate_stock(profile, opts.stock_dir)
+        plan = {
+            "profile": profile.id,
+            "plugin": plugin.name,
+            "stock_dir": str(opts.stock_dir),
+            "out_dir": str(opts.out_dir),
+            "stock_validation": report,
+        }
+    if args.json:
+        print(json.dumps(plan, indent=2, sort_keys=True, default=str))
+    else:
+        print(f"Plan for {profile.id} ({plugin.name})")
+        for key in sorted(plan):
+            if key == "steps":
+                print("steps:")
+                for step in plan[key]:
+                    print(f"  - {step}")
+            else:
+                print(f"{key}: {plan[key]}")
+    return 0
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    profile = _selected_profile(args)
+    plugin = load_plugin(profile.plugin)
+    if profile.status != "ready":
+        raise PluginError(f"profile {profile.id} is {profile.status}, not ready for build")
+    opts = _build_options(args, profile)
+    if args.work:
+        opts.work_dir.mkdir(parents=True, exist_ok=True)
+        result = plugin.build(profile, opts)
+    else:
+        with tempfile.TemporaryDirectory(prefix=f"odji-sd-builder-{profile.id}-") as tmp:
+            opts.work_dir = Path(tmp)
+            result = plugin.build(profile, opts)
+    if args.json:
+        print(json.dumps({
+            "profile": profile.id,
+            "plugin": plugin.name,
+            "out_dir": str(result.out_dir),
+            "files": {name: str(path) for name, path in result.files.items()},
+            "manifest": result.manifest,
+        }, indent=2, sort_keys=True, default=str))
+        return 0
+    print(f"Built {profile.id} ({plugin.name}) into {result.out_dir}")
+    for name, path in result.files.items():
+        if "/" not in name:
+            size = path.stat().st_size if path.is_file() else 0
+            print(f"  {name:24} {size:>10} bytes  {path}")
+    return 0
+
+
+def _add_profile_arg(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--profile", required=True, help="profile id (e.g. n3-29024)")
+    parser.add_argument("--profiles-dir", type=Path)
+
+
+def _add_common_build_args(parser: argparse.ArgumentParser, require_out: bool) -> None:
+    _add_profile_arg(parser)
+    parser.add_argument("--stock", required=True, type=Path, help="directory of user-supplied stock artifacts")
+    parser.add_argument("--out", required=require_out, type=Path,
+                        help="local output directory")
+    parser.add_argument("--work", type=Path, help="optional work directory (default: temporary dir)")
+    parser.add_argument("--root-uuid", help="override profile example_root_uuid with the target card's root UUID")
+    parser.add_argument("--attempt", help="override the derived attempt token (hex)")
+    parser.add_argument("--zig", help="path to Zig 0.15.2+ compiler (or use $ZIG/PATH)")
+    parser.add_argument("--option", action="append", metavar="KEY=VALUE",
+                        help="plugin-specific option (N3: warm_kernel, init_capture, stock_fdt, "
+                             "system, vendor, rootfs, alpine_initramfs, verify_parity)")
+    parser.add_argument("--json", action="store_true")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -68,10 +218,38 @@ def main(argv: list[str] | None = None) -> int:
     vp.add_argument("path")
     vp.set_defaults(fn=cmd_validate_profile)
 
+    lpl = sub.add_parser("list-plugins", help="list plugin metadata")
+    lpl.add_argument("--json", action="store_true")
+    lpl.set_defaults(fn=cmd_list_plugins)
+
+    vs = sub.add_parser("validate-stock", help="verify user-supplied stock artifacts against a profile")
+    _add_profile_arg(vs)
+    vs.add_argument("--stock", required=True, type=Path)
+    vs.add_argument("--json", action="store_true")
+    vs.set_defaults(fn=cmd_validate_stock)
+
+    pl = sub.add_parser("plan", help="validate stock and print the plugin build plan")
+    _add_common_build_args(pl, require_out=False)
+    pl.set_defaults(fn=cmd_plan)
+
+    bd = sub.add_parser(
+        "build",
+        help="build an SD payload locally from user-supplied stock artifacts",
+        epilog=(
+            "N3 canonical --stock layout: kernel/warm-kernel.img, kernel/init-capture.bin, "
+            "fdt/stock.dtb, system/, vendor/, rootfs/ (init, init.rc, init.devtmpfs.rc, "
+            "init.environ.rc, logo), optional alpine-initramfs-virt-aarch64. "
+            "Use --root-uuid to match the UUID of your target N3ROOT card; "
+            "the attempt token is derived from it unless --attempt is given."
+        ),
+    )
+    _add_common_build_args(bd, require_out=True)
+    bd.set_defaults(fn=cmd_build)
+
     args = ap.parse_args(argv)
     try:
         return int(args.fn(args))
-    except ProfileError as exc:
+    except (ProfileError, PluginError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
