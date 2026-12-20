@@ -16,8 +16,10 @@ No proprietary DJI binaries or file contents are stored in this repository.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import copy
 import os
 from pathlib import Path
+from typing import Any
 
 from ...profile import Profile, load_profile
 
@@ -146,6 +148,7 @@ class BuildProfile:
     extra_root_services: tuple[str, ...] = ()
     extra_product_properties: tuple[str, ...] = ()
     symbol_aliases: dict[str, str] = field(default_factory=dict)
+    custom_os: dict[str, Any] | None = None
     profile_id: str = ""
 
     @property
@@ -235,6 +238,13 @@ def profile_from_core(profile: Profile) -> BuildProfile:
         raise ValueError(f"profile {profile.id!r} stock_hashes.extra_product_properties must be a list of strings")
     if not isinstance(aliases, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in aliases.items()):
         raise ValueError(f"profile {profile.id!r} stock_hashes.symbol_aliases must be a string map")
+    custom_os = data.get("custom_os")
+    if custom_os is not None:
+        from ...core.overlay import validate_custom_os_profile
+
+        validate_custom_os_profile(custom_os)
+        if not isinstance(custom_os, dict):
+            raise ValueError(f"profile {profile.id!r} custom_os must be an object")
 
     return BuildProfile(
         build_incremental=profile.build_incremental,
@@ -253,6 +263,7 @@ def profile_from_core(profile: Profile) -> BuildProfile:
         extra_root_services=tuple(extra_root),
         extra_product_properties=tuple(extra_props),
         symbol_aliases=dict(aliases),
+        custom_os=copy.deepcopy(custom_os) if isinstance(custom_os, dict) else None,
         profile_id=profile.id,
     )
 

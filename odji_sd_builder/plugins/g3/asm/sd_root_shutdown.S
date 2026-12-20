@@ -5,7 +5,7 @@
 .section .text.sd_root_shutdown, "ax", %progbits
 .balign 8
 
-/* Named call sites are resolved against the verified build 35808 symbol map. */
+/* Named call sites are resolved against the verified per-build symbol map (35808/38460). */
 .macro call target
     .global call_\target
 call_\target:

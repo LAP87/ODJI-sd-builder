@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Second Sight contributors (adapted from earlynerd/second-sight).
  * See ATTRIBUTION.md and THIRD_PARTY_NOTICES.md.
  */
-/* Mount SD views with the file-descriptor mount API available in build 35808. */
+/* Mount SD views with the file-descriptor mount API available in supported G3 builds. */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <linux/mount.h>
@@ -94,7 +94,7 @@ static int attach_media_view(int fd, const char *target)
     }
     int rc = attach_mount(fd, view);
     if (!rc) {
-        /* 35808 can clone only after the source view joins this namespace. */
+        /* The SD-root view can be cloned only after the source joins this namespace. */
         snprintf(source, sizeof(source), "%s/%s", view, media_subtree);
         rc = clone_view(source, target, AT_SYMLINK_NOFOLLOW);
         if (umount(view)) {

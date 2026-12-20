@@ -40,6 +40,58 @@ TEMPLATES_DIR = PACKAGE_DIR / "templates"
 # Deterministic placeholder used only for the optional assembler parity check.
 PLACEHOLDER_UUID = UUID("6e33524f-4f54-4430-8000-000000002902")
 EXPECTED_PARITY_SHA256 = "b8a9e5952c38238a22970b736d7fbdcfb2ff2ea55a5018b30a9fe4101793ce02"
+SELINUX_MODES = ("permissive", "enforcing")
+
+
+def resolve_selinux_mode(options: dict, profile_data: dict | None = None) -> str:
+    """Select the N3 boot SELinux mode; permissive is the SD modding default.
+
+    ``--option selinux=enforcing`` (or ``"selinux": "enforcing"`` in a profile)
+    builds the stock-parity release payload. Unknown values fail closed.
+    """
+    explicit = options.get("selinux")
+    if explicit is None and profile_data is not None:
+        explicit = profile_data.get("selinux")
+    value = "permissive" if explicit is None else explicit
+    if not isinstance(value, str):
+        raise ValueError("selinux mode must be 'permissive' or 'enforcing'")
+    mode = value.strip().lower()
+    if mode not in SELINUX_MODES:
+        raise ValueError(
+            f"invalid selinux mode {value!r}; expected one of {', '.join(SELINUX_MODES)}"
+        )
+    return mode
+
+
+def build_n3_bootargs(attempt: str, forwarded: list[str], selinux_mode: str) -> str:
+    if selinux_mode not in SELINUX_MODES:
+        raise ValueError(f"invalid selinux mode: {selinux_mode!r}")
+    selinux_tokens = ["lsm=lockdown,yama,loadpin,safesetid,integrity,selinux"]
+    if selinux_mode == "enforcing":
+        selinux_tokens.append("enforcing=1")
+    selinux_tokens += [
+        "security=selinux",
+        "audit=1",
+        f"androidboot.selinux={selinux_mode}",
+    ]
+    return " ".join([
+        "earlycon=uart8250,mmio32,0xf8020000",
+        "no_console_suspend",
+        "console=secS0",
+        "921600",
+        "rdinit=/init",
+        "maxcpus=4",
+        "loglevel=8",
+        "initcall_debug",
+        f"n3_attempt={attempt}",
+        "initcall_blacklist=kpanic_init,dji_minidump_init",
+        *selinux_tokens,
+        "androidboot.init_rc=/sdsvc.x",
+        "panic=3",
+        "splashboot=zv900",
+        "androidboot.hardware=e3t",
+        *forwarded,
+    ])
 
 
 def _load_alpine_initramfs(paths: StockPaths, work_dir: Path) -> bytes:
@@ -122,6 +174,7 @@ def build_payload(
 
     zig = find_zig(options.get("zig"))
     root_uuid, attempt = resolve_root_uuid_and_attempt(profile_data, options)
+    selinux_mode = resolve_selinux_mode(options, profile_data)
     custom_os_hook = configs.resolve_custom_os_options(options, profile_data)
 
     warm = paths.warm_kernel.read_bytes()
@@ -163,28 +216,7 @@ def build_payload(
         raise ValueError(
             f"stock FDT /chosen/bootargs lacks required bootargs: {', '.join(missing_required)}"
         )
-    bootargs = " ".join([
-        "earlycon=uart8250,mmio32,0xf8020000",
-        "no_console_suspend",
-        "console=secS0",
-        "921600",
-        "rdinit=/init",
-        "maxcpus=4",
-        "loglevel=8",
-        "initcall_debug",
-        f"n3_attempt={attempt}",
-        "initcall_blacklist=kpanic_init,dji_minidump_init",
-        "lsm=lockdown,yama,loadpin,safesetid,integrity,selinux",
-        "enforcing=1",
-        "security=selinux",
-        "audit=1",
-        "androidboot.selinux=enforcing",
-        "androidboot.init_rc=/sdsvc.x",
-        "panic=3",
-        "splashboot=zv900",
-        "androidboot.hardware=e3t",
-        *forwarded,
-    ])
+    bootargs = build_n3_bootargs(attempt, forwarded, selinux_mode)
     dtb, dtb_rep = build_sd_dtb(stock_fdt, bootargs, profile=build_profile)
     staged = parse_fdt(dtb)
     stock_nodes = parse_fdt(stock_fdt)
@@ -317,7 +349,8 @@ def build_payload(
     )
 
     manifest = {
-        "scope": "N3 build 29024 SD OS boot payload (real card UUID, Enforcing)",
+        "scope": f"N3 build 29024 SD OS boot payload (real card UUID, {selinux_mode})",
+        "selinux": selinux_mode,
         "root_uuid": str(root_uuid),
         "attempt": attempt,
         "fixture_id": pins["fixture_id"],

@@ -381,7 +381,8 @@ def _add_common_build_args(parser: argparse.ArgumentParser, require_out: bool) -
     parser.add_argument("--zig", help="path to Zig 0.15.2+ compiler (or use $ZIG/PATH)")
     parser.add_argument("--option", action="append", metavar="KEY=VALUE",
                         help="plugin-specific option (N3: warm_kernel, init_capture, stock_fdt, "
-                             "system, vendor, rootfs, alpine_initramfs, verify_parity)")
+                             "system, vendor, rootfs, alpine_initramfs, verify_parity, "
+                             "selinux=permissive|enforcing, custom_os_hook=1)")
     parser.add_argument("--overlay", type=Path, metavar="PATH",
                         help="optional local custom-OS overlay directory (overlay.json) or manifest file")
     parser.add_argument("--overlay-root", type=Path,

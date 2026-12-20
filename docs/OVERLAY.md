@@ -29,6 +29,26 @@ built card.
   only operates on a copy of a host image file and refuses the same
   source/destination path.
 
+## SELinux mode on the N3 SD OS
+
+The N3 SD payload defaults to **Permissive** (`selinux: "permissive"` in the
+profile) so modding workflows can use configfs, properties, `/dev/mem`,
+ptrace, binders, DVR helpers and custom-OS handoff scripts without a per-domain
+SELinux policy for every experiment. The eMMC controller remains disabled in
+the DTB, `/system` stays untouched, and `/vendor` is still the card's
+N3VENDOR partition, so Permissive does not expose stock partitions.
+
+Build a stock-parity **Enforcing** payload explicitly when needed:
+
+```sh
+python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> \
+  --out <out-dir> --zig <zig> --option selinux=enforcing
+```
+
+The choice is bootargs-only (`androidboot.selinux` and `enforcing=1` for
+Enforcing); the generated `sdsvc.x`/rootfs stay the same. The selected mode is
+recorded in `manifest.json` (`selinux`) and printed by `plan`.
+
 ## Profile `custom_os` schema
 
 Existing profiles without this block remain valid and use the generic default
@@ -251,6 +271,59 @@ code. Proprietary/N3-vendor binaries and AGPL-licensed custom-OS payloads
 (such as Tinkerglass or Raven builds) remain owner-supplied local inputs,
 must not be committed to this repository, and keep their original notices in
 any local bundle.
+
+## G3 baked-card plan and optional generic hook
+
+Both `g3-38460` (01.00.1600) and `g3-35808` (01.00.1500) profiles declare a
+`custom_os` policy with flat `/vendor` files, a `/data` tree and preserved
+stock vendor files (`build.prop` per build and `lib64/gps.default.so`):
+
+| Partition | Use | Custom-OS rule |
+|---|---|---|
+| G3ROOT (p2, ext4) | SD root clone under `/.g3-android-<build>` (`system`, `vendor`, `data`, `cache`, ...) | Data-side overlay files/dirs target `/data/...` and are staged/baked under `/.g3-android-38460/data` (or `/.g3-android-35808/data`). Keep the generated `sdsvc.x`/payload copies in sync. |
+| G3VENDOR (p4, ext4, fixed UUID) | clean stock `/vendor` clone mounted read-only at `/vendor` | Only new flat `/vendor/<name>` files allowed (for example `g3_*` or a profile prefix). Never overwrite stock vendor files; `build.prop` and `lib64/gps.default.so` hashes are preserved and verified before/after baking. |
+| G3VIDEO (p3, exFAT) | media/DVR | **Never** built, formatted, fscked, staged, or written by overlay code or card deploys. Preserve it across rebuilds. |
+| NATARTOS (p1, vfat/fat32) | optional launcher/recovery | No overlay files target it. |
+
+Example host-only baking commands for G3:
+
+```sh
+python3 -m odji_sd_builder.cli validate-overlay \
+  --profile g3-38460 --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir>
+python3 -m odji_sd_builder.cli stage-overlay \
+  --profile g3-38460 --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --map /vendor=<g3vendor-tree-copy> --map /data=<g3root-tree-copy>/.g3-android-38460/data
+python3 -m odji_sd_builder.cli bake-overlay-ext4 \
+  --profile g3-38460 --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --source-image <image-copy-source> --dest-image <new-image-copy> \
+  --map /vendor=/ --map /data=/.g3-android-38460/data
+```
+
+The G3 generic custom-OS handoff hook is opt-in so default builds keep the
+existing stock-UI/TinkerGlass handoff path unchanged. Enable it with
+`--option custom_os_hook=1`, `--option custom_os=<overlay>` or `--overlay
+<dir>` (and disable explicitly with `--option custom_os_hook=0`). The profile
+`custom_os.boot` block supplies defaults (service `g3_custom_os`, carrier
+`/system/bin/dji_glasses`, preload `/vendor/g3_custom_os.so`, script
+`/data/g3/custom_os_handoff.sh`, trigger `sd_os_handoff`).
+
+A hook-enabled G3 build:
+
+- adds `service g3_custom_os /system/bin/dji_glasses` with `LD_PRELOAD` and the
+  `G3_CUSTOM_OS`/`G3_CUSTOM_OS_SCRIPT` environment to generated `sdsvc.x` (and
+  the initramfs `g3-dvr-init.rc` copy);
+- arms the stock UI synchronously (`setprop dji.glasses_service 1`) before
+  `trigger sd_os_handoff`; the handoff trigger records
+  `sys.g3_sd_os.handoff_ready=1` and starts the hook service;
+- compiles the clean-room AArch64 preload template with Zig as
+  `g3_custom_os.so` (mode 0644) in the bundle, records `custom_os_hook` and
+  overlay `custom_os` fields in `manifest.json`, and expects the preload/handoff
+  script to be supplied locally via the overlay (flat `/vendor/g3_custom_os.so`
+  plus `/data/g3/custom_os_handoff.sh`);
+- fails closed on invalid hook fields, vendor-specific hook names, conflicting
+  options, invalid overlay manifests or missing pinned stock files. The preload
+  only execs the handoff script when the marker/env/file checks pass; otherwise
+  it exits silently and the already-armed stock UI remains.
 
 ## Optional host-side image helper
 

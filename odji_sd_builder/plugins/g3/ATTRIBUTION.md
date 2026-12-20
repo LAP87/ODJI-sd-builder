@@ -10,9 +10,10 @@ Adapted source modules include the plugin core (`constants.py`, `kallsyms.py`,
 `cold_state.py`, `cold_state_rules.json`, `fdt.py`, `kernel_build.py`,
 `initramfs.py`, `splash.py`, `zig_tools.py`, `extract.py`, `capture_init.py`,
 `provision.py`, `launcher.py`, `autoboot.py`, `adb_watch.py`, `cli.py`), the
-ARM64 assembly shims under `asm/`, the C helpers under `c/`, and the scripts
-under `scripts/`. Each adapted file carries an SPDX MIT header and copyright
-notice.
+ARM64 assembly shims under `asm/`, the C helpers under `c/` (including the
+clean-room `custom_os.c` preload template), the scripts under `scripts/`, and
+the generic custom-OS hook resolver in `custom_os.py`. Each adapted file
+carries an SPDX MIT header and copyright notice.
 
 The full MIT license text is reproduced in the repository's
 [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md) (section “Second

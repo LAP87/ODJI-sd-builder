@@ -117,13 +117,18 @@ def validate_stock_inputs(
     for name, digest in STOCK_IRIS_FIRMWARE_SHA256.items():
         _read_verified(stock_dir / "iris_firmware" / name, digest, f"iris firmware {name}")
 
-    # 5. Stock init RCs and configuration files
+    # 5. Stock init RCs, configuration files and per-build vendor build.prop pin
     for name, (dev_path, digest) in profile.stock_root_files.items():
         _read_verified(stock_dir / "stock_root" / name, digest, f"stock {dev_path}")
     for name, digest in STOCK_SYSTEM_INIT_FILES.items():
         _read_verified(stock_dir / "system_init" / name, digest, f"stock /system/etc/init/{name}")
     for name, (dev_path, digest) in profile.stock_config_files.items():
         _read_verified(stock_dir / "stock_configs" / name, digest, f"stock {dev_path}")
+    _read_verified(
+        stock_dir / "vendor_build.prop",
+        profile.stock_vendor_build_prop_sha256,
+        "stock /vendor/build.prop",
+    )
 
     # 6. Module hashes captured from the user's own goggles
     module_hashes = _parse_module_hashes(stock_dir / "modules.sha256")
@@ -156,6 +161,7 @@ def validate_stock_inputs(
             "system_map_sha256": symbols.sha256,
             "stock_fdt_normalized_sha256": dtb_report["source_normalized_sha256"],
             "stock_logo_sha256": STOCK_LOGO_SHA256,
+            "vendor_build_prop_sha256": profile.stock_vendor_build_prop_sha256,
         }
         for key, value in expected.items():
             if key in manifest and str(manifest[key]) != str(value):
@@ -164,12 +170,16 @@ def validate_stock_inputs(
                 )
 
     return {
+        "verified": True,
         "profile_id": profile.profile_id,
         "build": profile.build_incremental,
+        "firmware_version": profile.firmware_version,
+        "kernel_release": profile.kernel_release,
         "kernel_dump_sha256": sha256(kernel).hexdigest(),
         "system_map_sha256": symbols.sha256,
         "init_text_sha256": init_text_sha,
         "dtb_sha256": dtb_report["dtb_sha256"],
+        "vendor_build_prop_sha256": profile.stock_vendor_build_prop_sha256,
         "rc_sha256": rc_sha,
         "dvr_storage_sha256": dvr_sha,
         "modules": len(expected_paths),

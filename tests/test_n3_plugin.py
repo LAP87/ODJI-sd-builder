@@ -13,6 +13,10 @@ from odji_sd_builder.plugins.n3.constants import (
     N3_SYMBOL_ALIASES,
     build_n3_profile,
 )
+from odji_sd_builder.plugins.n3.payload import (
+    build_n3_bootargs,
+    resolve_selinux_mode,
+)
 from odji_sd_builder.plugins.n3.plugin import N3Plugin
 from odji_sd_builder.profile import load_profile
 
@@ -73,6 +77,37 @@ class N3ProfileTests(unittest.TestCase):
         self.assertEqual(n3_plugin.PLUGIN["status"], "ready")
         self.assertEqual(n3_plugin.PLUGIN["devices"], ["e3t_zv300"])
         self.assertEqual(n3_plugin.get_plugin().name, "n3")
+
+
+class N3SelinuxModeTests(unittest.TestCase):
+    def test_default_is_permissive_and_enforcing_is_opt_in(self) -> None:
+        self.assertEqual(resolve_selinux_mode({}), "permissive")
+        self.assertEqual(resolve_selinux_mode({}, {"selinux": "permissive"}), "permissive")
+        self.assertEqual(resolve_selinux_mode({}, {"selinux": "enforcing"}), "enforcing")
+        self.assertEqual(
+            resolve_selinux_mode({"selinux": "enforcing"}, {"selinux": "permissive"}),
+            "enforcing",
+        )
+        self.assertEqual(
+            resolve_selinux_mode({"selinux": " PERMISSIVE "}, {"selinux": "enforcing"}),
+            "permissive",
+        )
+        for bad in ("disabled", "", "1", 0, True):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                resolve_selinux_mode({"selinux": bad})
+
+    def test_bootargs_tokens_for_both_modes(self) -> None:
+        forwarded = ["mp_state=production", "wifi_key=x"]
+        permissive = build_n3_bootargs("a" * 32, forwarded, "permissive")
+        self.assertIn("androidboot.selinux=permissive", permissive)
+        self.assertNotIn("enforcing=1", permissive)
+        self.assertNotIn("androidboot.selinux=enforcing", permissive)
+        self.assertTrue(permissive.endswith("androidboot.hardware=e3t mp_state=production wifi_key=x"))
+        enforcing = build_n3_bootargs("a" * 32, forwarded, "enforcing")
+        self.assertIn("enforcing=1 security=selinux audit=1 androidboot.selinux=enforcing", enforcing)
+        self.assertNotIn("androidboot.selinux=permissive", enforcing)
+        with self.assertRaises(ValueError):
+            build_n3_bootargs("a" * 32, forwarded, "disabled")
 
 
 class N3UsbAndHandoffUnitTests(unittest.TestCase):

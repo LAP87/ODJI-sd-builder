@@ -25,6 +25,8 @@ core extension is needed. The plugin exposes:
 | `cache_dir` | Cache directory for the Alpine initramfs (default `<work_dir>/cache`) |
 | `splash` | `default`, `stock`, or custom image path |
 | `card_rc_sha256` | Optional expected on-card `sdsvc.x` hash override |
+| `custom_os_hook` | `1`/`0` to enable/disable the optional generic custom-OS handoff service |
+| `overlay`, `overlay_root` | Optional local overlay directory/manifest path (validated with the profile `custom_os` policy and enables the hook) |
 
 The stock directory layout matches the read-only extraction output of the
 upstream tool (`kernel_dump_full.img`, `kernel_init.bin`, `stock_live.dtb`,

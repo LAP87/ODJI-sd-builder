@@ -20,7 +20,7 @@ from ...profile import Profile
 from .constants import build_n3_profile
 from .fdt import build_sd_dtb, extract_forwarded_bootargs, parse_fdt
 from .kallsyms import decode_kallsyms
-from .payload import build_payload, resolve_root_uuid_and_attempt
+from .payload import build_payload, resolve_root_uuid_and_attempt, resolve_selinux_mode
 from .stock import StockPaths, load_stock, resolve_stock
 
 
@@ -95,6 +95,7 @@ class N3Plugin:
             raise StockValidationError(str(exc)) from exc
         build_profile, stock = self._profile_and_paths(profile, paths)
         root_uuid, attempt = resolve_root_uuid_and_attempt(profile.data, opts.options)
+        selinux_mode = resolve_selinux_mode(opts.options, profile.data)
         return {
             "profile": profile.id,
             "plugin": self.name,
@@ -102,6 +103,7 @@ class N3Plugin:
             "out_dir": str(opts.out_dir),
             "root_uuid": str(root_uuid),
             "attempt": attempt,
+            "selinux": selinux_mode,
             "kernel_release": build_profile.kernel_release,
             "subtree": build_profile.subtree_path,
             "stock_fdt_sha256": stock["stock_fdt_sha256"],

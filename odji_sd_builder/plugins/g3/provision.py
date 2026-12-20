@@ -226,7 +226,7 @@ def provision_sd_card(
         timeout=30,
     )
 
-    # 1. Stage /.g3-android-35808 on G3ROOT from running stock mounts (if not already present)
+    # 1. Stage /.g3-android-<build> on G3ROOT from running stock mounts (if not already present)
     with TemporaryDirectory() as tmp:
         xattr_bin = Path(tmp) / "copy_xattrs"
         compile_static_aarch64(zig, C_DIR / "stage_sd_android_xattrs.c", xattr_bin)
@@ -333,7 +333,7 @@ def provision_sd_card(
 
 
 def install_launcher(launcher_dir: Path, *, adb: str = "adb", serial: str | None = None) -> None:
-    """Install the built Natartos SD-boot launcher into /vendor/natartos/ on stock build 35808."""
+    """Install the built Natartos SD-boot launcher into /vendor/natartos/ on a supported stock build."""
     stage_dir = launcher_dir / "vendor-stage"
     mod_so = launcher_dir / "mods" / "mod_sd_boot.so"
     if not (stage_dir / "payload.sha256").is_file() or not mod_so.is_file():

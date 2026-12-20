@@ -28,8 +28,14 @@ from .constants import (
     STOCK_VENDOR_UUID,
     default_profile,
 )
+from .custom_os import (
+    G3_CUSTOM_OS_HOOK_DEFAULTS,
+    G3_CUSTOM_OS_MARKER_ENV,
+    G3_CUSTOM_OS_SCRIPT_ENV,
+    resolve_custom_os_hook,
+)
 from .splash import load_splash_logo
-from .zig_tools import compile_static_aarch64
+from .zig_tools import compile_shared_aarch64, compile_static_aarch64
 
 
 SCRIPTS_DIR = Path(__file__).with_name("scripts")
@@ -165,10 +171,52 @@ def _service_sections(src: bytes, service_names: set[str]) -> dict[str, list[str
     return selected
 
 
-def generate_sd_init_rc(extracted_dir: Path, profile: BuildProfile | None = None) -> bytes:
+def compile_custom_os_preload(zig: Path, output: Path) -> bytes:
+    """Compile the clean-room G3 custom-OS preload and verify its ELF contract."""
+    data = compile_shared_aarch64(
+        zig,
+        C_DIR / "custom_os.c",
+        output,
+        soname=output.name,
+    )
+    from elftools.elf.elffile import ELFFile
+
+    with output.open("rb") as handle:
+        elf = ELFFile(handle)
+        if elf.header["e_machine"] != "EM_AARCH64" or elf.header["e_type"] != "ET_DYN":
+            raise ValueError(f"{output.name} is not an AArch64 shared library")
+        init_array = elf.get_section_by_name(".init_array")
+        if init_array is None or init_array["sh_size"] == 0:
+            raise ValueError(f"{output.name} is missing its constructor")
+        dynsym = elf.get_section_by_name(".dynsym")
+        if dynsym is None:
+            raise ValueError(f"{output.name} is missing .dynsym")
+        unresolved = sorted(
+            sym.name for sym in dynsym.iter_symbols()
+            if sym.name and sym["st_shndx"] == "SHN_UNDEF"
+        )
+        if unresolved:
+            raise ValueError(f"{output.name} has unexpected unresolved imports: {unresolved}")
+        for segment in elf.iter_segments():
+            if segment["p_type"] == "PT_LOAD" and (segment["p_flags"] & 0x3) == 0x3:
+                raise ValueError(f"{output.name} violates W^X (writable+executable segment)")
+    if not data.startswith(b"\x7fELF"):
+        raise ValueError(f"{output.name} is not an ELF binary")
+    output.chmod(0o644)
+    return data
+
+
+def generate_sd_init_rc(
+    extracted_dir: Path,
+    profile: BuildProfile | None = None,
+    *,
+    custom_os_hook: bool | str | dict | None = None,
+) -> bytes:
     """Generate the complete retail SD OS sdsvc.x (stock services - 3 excluded + root ADB + DVR)."""
     if profile is None:
         profile = default_profile()
+    hook = resolve_custom_os_hook(custom_os_hook)
+    hook_trigger = hook["trigger"] if hook is not None else G3_CUSTOM_OS_HOOK_DEFAULTS["trigger"]
     stock_root = {
         name: _read_verified(extracted_dir / "stock_root" / name, digest)
         for name, (_, digest) in profile.stock_root_files.items()
@@ -306,7 +354,12 @@ def generate_sd_init_rc(extracted_dir: Path, profile: BuildProfile | None = None
     for action in product_actions:
         prop = action.split()[1]
         if prop == "dji.glasses_service":
-            boot_actions.append("start sd_tinkerglass_boot")
+            if hook is not None:
+                # Generic hook builds arm the stock UI service synchronously;
+                # the optional handoff service starts later on the trigger.
+                boot_actions.append("setprop dji.glasses_service 1")
+            else:
+                boot_actions.append("start sd_tinkerglass_boot")
             continue
         boot_actions.append(action)
         if prop == "dji.config_store":
@@ -316,6 +369,7 @@ def generate_sd_init_rc(extracted_dir: Path, profile: BuildProfile | None = None
         elif prop == "dji.dsp_service":
             boot_actions.append("start cam_logcat")
     boot_actions.append("start sys_perf_log")
+    boot_actions.append(f"trigger {hook_trigger}")
     cfg["on boot"] = boot_actions
 
     # Add base stock services
@@ -370,15 +424,17 @@ def generate_sd_init_rc(extracted_dir: Path, profile: BuildProfile | None = None
             "seclabel u:r:dji_services:s0",
             "disabled",
         ]
-    # Opt-in zero-bounce TinkerGlass boot handoff (replaces stock dji.glasses_service=1 trigger).
-    # Script is staged from verified initramfs to /cache/sd_tinkerglass_boot.sh on every boot.
-    cfg["service sd_tinkerglass_boot /system/bin/sh /cache/sd_tinkerglass_boot.sh"] = [
-        "user root",
-        "group root",
-        "seclabel u:r:dji_services:s0",
-        "disabled",
-        "oneshot",
-    ]
+    if hook is None:
+        # Opt-in zero-bounce TinkerGlass boot handoff (replaces stock dji.glasses_service=1 trigger).
+        # Script is staged from verified initramfs to /cache/sd_tinkerglass_boot.sh on every boot.
+        # Generic custom-OS hook builds use the clean stock-UI trigger above instead.
+        cfg["service sd_tinkerglass_boot /system/bin/sh /cache/sd_tinkerglass_boot.sh"] = [
+            "user root",
+            "group root",
+            "seclabel u:r:dji_services:s0",
+            "disabled",
+            "oneshot",
+        ]
     cfg["on g3-adb-prepare"] = [
         "ifup lo",
         "mount configfs none /sys/kernel/config",
@@ -480,6 +536,33 @@ def generate_sd_init_rc(extracted_dir: Path, profile: BuildProfile | None = None
         raise ValueError(f"Overlapping init sections: {cfg.keys() & extras.keys()}")
     cfg.update(extras)
 
+    # Generic custom-OS handoff point. Optional service uses stock dji_glasses
+    # only as the known-good dji_services carrier and never stops the stock UI;
+    # a missing/broken preload or script exits and the stock UI stays armed.
+    if hook is not None:
+        service_header = f"service {hook['service']} {hook['carrier']}"
+        if service_header in cfg or any(
+            h.startswith(f"service {hook['service']} ") for h in cfg
+        ):
+            raise ValueError(f"custom_os hook service collides with existing section: {service_header}")
+        cfg[service_header] = [
+            "user root",
+            "group root system input",
+            "disabled",
+            "oneshot",
+            "setenv PATH /system/bin:/system/xbin:/vendor/bin",
+            f"setenv LD_PRELOAD {hook['preload']}",
+            f"setenv {G3_CUSTOM_OS_MARKER_ENV} 1",
+            f"setenv {G3_CUSTOM_OS_SCRIPT_ENV} {hook['script']}",
+        ]
+    handoff_actions = ["setprop sys.g3_sd_os.handoff_ready 1"]
+    if hook is not None:
+        handoff_actions.append(f"start {hook['service']}")
+    handoff_key = f"on {hook_trigger}"
+    if handoff_key in cfg:
+        raise ValueError(f"custom_os hook trigger collides with existing section: {handoff_key}")
+    cfg[handoff_key] = handoff_actions
+
     # Safety assertions: excluded services/properties must NEVER appear
     declared = [h.split()[1] for h in cfg if h.startswith("service ")]
     if len(set(declared)) != len(declared) or EXCLUDED_SERVICES.intersection(declared):
@@ -489,19 +572,36 @@ def generate_sd_init_rc(extracted_dir: Path, profile: BuildProfile | None = None
             raise ValueError(f"Excluded property in section header: {h}")
         for line in acts:
             words = line.split()
-            if words[0] in {"start", "stop", "restart"} and words[1] not in declared:
-                raise ValueError(f"Action references undefined/excluded service: {line}")
             if (
-                words[0] in {"exec", "exec_start", "mount_all", "pre_mount_all", "installkey", "class_start"}
+                len(words) >= 2
+                and words[0] in {"start", "stop", "restart"}
+                and words[1] not in declared
+            ):
+                raise ValueError(f"Action references undefined/excluded service: {line}")
+            low = line.lower()
+            if (
+                (words and words[0] in {"exec", "exec_start", "mount_all", "pre_mount_all", "installkey", "class_start"})
                 or "/dev/block/" in line
                 or any(p in line for p in EXCLUDED_PROPERTIES)
             ):
                 raise ValueError(f"Forbidden action in SD init profile: {line}")
+            if "ld_preload" in low and hook is None:
+                raise ValueError(f"unexpected LD_PRELOAD without custom_os hook: {line}")
+            if "ld_preload" in low and line != f"setenv LD_PRELOAD {hook['preload']}":
+                raise ValueError(f"unexpected LD_PRELOAD in custom_os hook: {line}")
 
-    rendered = (
+    header_lines = [
         f"# Build {profile.build_incremental} SD OS init profile "
-        f"(generated from user's stock build {profile.build_incremental}).\n\n"
-    ) + "\n\n".join(
+        f"(generated from user's stock build {profile.build_incremental}).",
+        f"# Generic custom-OS integration point: on {hook_trigger} "
+        "(no vendor-specific boot script embedded).",
+    ]
+    if hook is not None:
+        header_lines.append(
+            f"# Optional generic custom-OS hook: service {hook['service']} "
+            f"preloads {hook['preload']} and runs {hook['script']}; stock UI fallback stays armed."
+        )
+    rendered = "\n".join(header_lines) + "\n\n" + "\n\n".join(
         "\n".join([h, *(f"    {l}" for l in acts)]) for h, acts in cfg.items()
     ) + "\n"
     return rendered.encode("utf-8")
@@ -590,10 +690,12 @@ def build_initramfs(
     profile: BuildProfile | None = None,
     card_rc_sha256: str | None = None,
     splash: str | Path | None = None,
+    custom_os_hook: bool | str | dict | None = None,
 ) -> tuple[bytes, dict[str, bytes], dict]:
     """Assemble rootfs.cpio.gz and generated SD config files from the user's extracted stock files."""
     if profile is None:
         profile = default_profile()
+    hook = resolve_custom_os_hook(custom_os_hook)
     busybox, musl = load_alpine_busybox(alpine_initramfs, cache_dir)
 
     with TemporaryDirectory() as tmp:
@@ -606,7 +708,7 @@ def build_initramfs(
 
     sd_fstab = (SCRIPTS_DIR / "sd_android.fstab").read_bytes().replace(b"\r\n", b"\n")
     early_mount_rc = (SCRIPTS_DIR / "sd_android_early_mount.rc").read_bytes().replace(b"\r\n", b"\n")
-    sd_init_rc = generate_sd_init_rc(extracted_dir, profile=profile)
+    sd_init_rc = generate_sd_init_rc(extracted_dir, profile=profile, custom_os_hook=hook)
     dvr_storage = generate_dvr_storage_json(extracted_dir, profile=profile)
 
     stock_fstab = _read_verified(
@@ -658,10 +760,10 @@ def build_initramfs(
             raise ValueError(f"Expected one {tok} placeholder in sd_android_bootstrap.sh")
         template = template.replace(tok, val)
 
+    if template.count("@SUBTREE@") != 4:
+        raise ValueError("Expected four @SUBTREE@ placeholders in sd_android_bootstrap.sh")
+    template = template.replace("@SUBTREE@", profile.subtree_name)
     script = template.encode("ascii")
-    if script.count(b".g3-android-35808") != 4:
-        raise ValueError("Expected four .g3-android-35808 subtree references in bootstrap template")
-    script = script.replace(b".g3-android-35808", profile.subtree_name.encode("ascii"))
     script = _replace_once(script, b"androidboot.init_rc=/init.rc", f"androidboot.init_rc=/{PROFILE_NAME}".encode("ascii"))
     if script.count(b"$root/init.rc") != 2:
         raise ValueError("Expected two $root/init.rc references in bootstrap template")
@@ -786,5 +888,7 @@ def build_initramfs(
         "splash_source": splash_source,
         "splash_sha256": sha256(logo).hexdigest(),
         "module_count": len(selected_modules),
+        "custom_os_hook_enabled": hook is not None,
+        "custom_os_trigger": hook["trigger"] if hook is not None else G3_CUSTOM_OS_HOOK_DEFAULTS["trigger"],
     }
     return archive, configs, meta

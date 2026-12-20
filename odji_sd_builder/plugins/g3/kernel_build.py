@@ -240,8 +240,13 @@ def _patch_camera_guard(image: bytearray, symbols: SymbolMap, zig: Path) -> dict
     release_call = power + 0x6C
     release = symbols.unique("vtx_core_online_put").address
     mc, = [s for s in symbols.by_name["mc"] if s.kind.lower() == "b"]
+    # Verified identical symbol address on both supported retail builds
+    # (35808/01.00.1500 and 38460/01.00.1600); keep the profile name in errors.
     if mc.address != 0xFFFFFFC01185AD68:
-        raise ValueError("Unexpected build 35808 MCTF context symbol address")
+        raise ValueError(
+            f"Unexpected MCTF context symbol address for build "
+            f"{symbols.profile.build_incremental}: {mc.address:#x}"
+        )
 
     symbols.check_instructions(image, "mctf2_wrap_hw_init", 0xC, "f38800b061b646f9")
     symbols.check_instructions(image, "vtx_core_online_get", 0x18, "930100b4")

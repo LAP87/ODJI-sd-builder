@@ -87,6 +87,13 @@ def validate_profile(data: Any) -> dict[str, Any]:
             raise ProfileError("ready profile requires non-empty stock_hashes")
         if not data["kernel_release"] or not data["firmware_version"] or not data["build_incremental"]:
             raise ProfileError("ready profile requires firmware_version, build_incremental and kernel_release")
+    if data.get("custom_os") is not None:
+        from .core.overlay import OverlayError, validate_custom_os_profile
+
+        try:
+            validate_custom_os_profile(data["custom_os"])
+        except OverlayError as exc:
+            raise ProfileError(f"invalid custom_os block: {exc}") from exc
     return data
 
 

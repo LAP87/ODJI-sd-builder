@@ -32,15 +32,51 @@ from .constants import (
     STOCK_INIT_BIN_SHA256,
     profile_from_core,
 )
+from .custom_os import custom_os_hook_manifest_fields, resolve_custom_os_options
 
 PROFILE_NAME = "sdsvc.x"
 _HEX32 = re.compile(r"^[0-9a-fA-F]{32}$")
+_BOOL_TOKENS = {"", "0", "false", "no", "off", "none", "1", "true", "yes", "on"}
 
 
 def _coerce_profile(profile: Profile | BuildProfile) -> BuildProfile:
     if isinstance(profile, BuildProfile):
         return profile
     return profile_from_core(profile)
+
+
+def _profile_data(profile: Profile | BuildProfile) -> dict:
+    if isinstance(profile, Profile):
+        return profile.data
+    custom_os = getattr(profile, "custom_os", None)
+    return {"custom_os": custom_os} if custom_os is not None else {}
+
+
+def _validate_requested_overlay(options: dict, profile_data: dict):
+    """Validate a local overlay path supplied through build options (host-only)."""
+    from ...core.overlay import validate_overlay
+
+    paths: list[Path] = []
+    for key in ("overlay", "custom_os"):
+        value = options.get(key)
+        if value is None or isinstance(value, (bool, dict)):
+            continue
+        if isinstance(value, str):
+            if value.strip().lower() in _BOOL_TOKENS:
+                continue
+            paths.append(Path(value))
+        elif isinstance(value, (Path,)):
+            paths.append(value)
+        else:
+            raise ValueError(f"{key} option must be a path, bool or mapping")
+    if not paths:
+        return None
+    resolved = {str(path.expanduser().resolve(strict=False)) for path in paths}
+    if len(resolved) > 1:
+        raise ValueError(f"conflicting overlay paths in options: {sorted(resolved)!r}")
+    return validate_overlay(
+        paths[0], options.get("overlay_root"), profile_data=profile_data or None
+    )
 
 
 def _hex_id(value: object, label: str) -> str:
@@ -54,10 +90,14 @@ def _load_and_validate(
     stock_dir: Path,
     options: dict,
 ) -> tuple[BuildProfile, Path, dict]:
+    from ...core.overlay import validate_custom_os_profile
     from .stock import validate_stock_inputs
 
     try:
         build_profile = _coerce_profile(profile)
+        profile_data = _profile_data(profile)
+        if profile_data.get("custom_os") is not None:
+            validate_custom_os_profile(profile_data["custom_os"])
         resolved_stock = Path(stock_dir).expanduser().resolve()
         init_capture = options.get("init_capture")
         init_capture_path = Path(init_capture).expanduser().resolve() if init_capture else None
@@ -77,25 +117,30 @@ def validate_stock(profile: Profile | BuildProfile, stock_dir: Path) -> dict:
         "plugin": "g3",
         "stock_dir": str(resolved_stock),
         "verified": True,
+        "custom_os_configured": bool(_profile_data(profile).get("custom_os") is not None),
         **report,
     }
 
 
 def build(profile: Profile | BuildProfile, opts: BuildOptions) -> BuildResult:
     """Build an SD OS payload bundle locally from the user's own stock artifacts."""
+    from ...core.overlay import custom_os_plan_fields
     from .fdt import build_sd_dtb, extract_forwarded_bootargs
-    from .initramfs import build_initramfs
+    from .initramfs import build_initramfs, compile_custom_os_preload
     from .kernel_build import build_kernel_image
     from .zig_tools import find_zig
 
     options = dict(opts.options or {})
     build_profile, stock_dir, _ = _load_and_validate(profile, Path(opts.stock_dir), options)
+    profile_data = _profile_data(profile)
 
     try:
         work_dir = Path(opts.work_dir).expanduser().resolve()
         out_dir = Path(opts.out_dir).expanduser().resolve()
         init_capture = options.get("init_capture")
         init_capture_path = Path(init_capture).expanduser().resolve() if init_capture else None
+        custom_os_hook = resolve_custom_os_options(options, profile_data)
+        validated_overlay = _validate_requested_overlay(options, profile_data)
 
         raw_uuid = options.get("root_uuid")
         if not raw_uuid:
@@ -157,10 +202,21 @@ def build(profile: Profile | BuildProfile, opts: BuildOptions) -> BuildResult:
             profile=profile,
             card_rc_sha256=options.get("card_rc_sha256"),
             splash=options.get("splash", "default"),
+            custom_os_hook=custom_os_hook,
         )
+
+        custom_os_so_name: str | None = None
+        custom_os_so: bytes | None = None
+        if custom_os_hook is not None:
+            custom_os_so_name = Path(custom_os_hook["preload"]).name
+            work_dir.mkdir(parents=True, exist_ok=True)
+            custom_os_so = compile_custom_os_preload(zig, work_dir / custom_os_so_name)
 
         out_dir.mkdir(parents=True, exist_ok=True)
         payloads = {"Image": image, "retail-ram.dtb": dtb, "rootfs.cpio.gz": rootfs}
+        if custom_os_hook is not None:
+            assert custom_os_so_name is not None and custom_os_so is not None
+            payloads[custom_os_so_name] = custom_os_so
         written: dict[str, Path] = {}
         for name, blob in {**payloads, **configs}.items():
             path = out_dir / name
@@ -206,6 +262,15 @@ def build(profile: Profile | BuildProfile, opts: BuildOptions) -> BuildResult:
                 "early_mount_rc_sha256": initramfs_rep["early_mount_rc_sha256"],
             },
         }
+        if custom_os_hook is not None:
+            assert custom_os_so_name is not None and custom_os_so is not None
+            manifest["custom_os_hook"] = custom_os_hook_manifest_fields(
+                custom_os_hook,
+                preload_output=custom_os_so_name,
+                preload_sha256=sha256(custom_os_so).hexdigest(),
+            )
+        if profile_data.get("custom_os") is not None or validated_overlay is not None:
+            manifest["custom_os"] = custom_os_plan_fields(profile_data, validated_overlay)
         manifest_path = out_dir / "manifest.json"
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         written["manifest.json"] = manifest_path
@@ -219,8 +284,11 @@ def build(profile: Profile | BuildProfile, opts: BuildOptions) -> BuildResult:
 
 def plan(profile: Profile | BuildProfile, opts: BuildOptions) -> dict:
     """Return a JSON-serialisable local build plan without writing outputs."""
+    from ...core.overlay import custom_os_plan_fields
+
     options = dict(opts.options or {})
     build_profile, stock_dir, report = _load_and_validate(profile, Path(opts.stock_dir), options)
+    profile_data = _profile_data(profile)
     try:
         raw_uuid = options.get("root_uuid")
         root_uuid = str(UUID(str(raw_uuid))) if raw_uuid else None
@@ -231,9 +299,28 @@ def plan(profile: Profile | BuildProfile, opts: BuildOptions) -> dict:
             alpine_path = Path(alpine).expanduser().resolve()
             if not alpine_path.is_file():
                 raise FileNotFoundError(f"Alpine initramfs override not found: {alpine_path}")
+        custom_os_hook = resolve_custom_os_options(options, profile_data)
+        validated_overlay = _validate_requested_overlay(options, profile_data)
     except (ValueError, FileNotFoundError) as exc:
         raise BuildError(str(exc)) from exc
-    return {
+    outputs = [
+        "Image", "retail-ram.dtb", "rootfs.cpio.gz",
+        "fstab.e3t", "init.mount.rc", "sdsvc.x", "manifest.json",
+    ]
+    steps = [
+        "verify pinned stock artifacts, kernel kallsyms/.init and stock FDT topology",
+        "reconstruct patched G3 kernel Image and disable eMMC in the SD DTB",
+        "render sdsvc.x/fstab/init configs from the user's verified stock files",
+        "compile static AArch64 helpers with Zig and pack rootfs.cpio.gz",
+        "write payload bundle and manifest to out_dir",
+    ]
+    hook_plan = None
+    if custom_os_hook is not None:
+        preload_output = Path(custom_os_hook["preload"]).name
+        outputs.append(preload_output)
+        steps.insert(3, f"compile generic custom-OS preload {preload_output} with Zig")
+        hook_plan = {**custom_os_hook, "preload_output": preload_output}
+    result = {
         "profile": build_profile.profile_id,
         "plugin": "g3",
         "stock_dir": str(stock_dir),
@@ -246,19 +333,14 @@ def plan(profile: Profile | BuildProfile, opts: BuildOptions) -> dict:
         "attempt": attempt or "generated-at-build",
         "fixture_id": fixture_id or "generated-at-build",
         "splash": str(options.get("splash", "default")),
+        "custom_os_hook": hook_plan,
         "verified": report,
-        "outputs": [
-            "Image", "retail-ram.dtb", "rootfs.cpio.gz",
-            "fstab.e3t", "init.mount.rc", "sdsvc.x", "manifest.json",
-        ],
-        "steps": [
-            "verify pinned stock artifacts, kernel kallsyms/.init and stock FDT topology",
-            "reconstruct patched G3 kernel Image and disable eMMC in the SD DTB",
-            "render sdsvc.x/fstab/init configs from the user's verified stock files",
-            "compile static AArch64 helpers with Zig and pack rootfs.cpio.gz",
-            "write payload bundle and manifest to out_dir",
-        ],
+        "outputs": outputs,
+        "steps": steps,
     }
+    if profile_data.get("custom_os") is not None or validated_overlay is not None:
+        result["custom_os"] = custom_os_plan_fields(profile_data, validated_overlay)
+    return result
 
 
 class G3Plugin:

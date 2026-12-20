@@ -1,5 +1,67 @@
 {
   "build_incremental": "35808",
+  "custom_os": {
+    "allowed_roots": [
+      "/vendor",
+      "/data"
+    ],
+    "boot": {
+      "carrier": "/system/bin/dji_glasses",
+      "handoff_trigger": "sd_os_handoff",
+      "preload": "/vendor/g3_custom_os.so",
+      "script": "/data/g3/custom_os_handoff.sh",
+      "service": "g3_custom_os"
+    },
+    "data": {
+      "allow_dirs": true,
+      "allowed_modes": [
+        "0600",
+        "0640",
+        "0644",
+        "0755",
+        "0771"
+      ],
+      "default_label": "u:object_r:system_data_file:s0",
+      "default_mode": "0771",
+      "dir": "/data",
+      "dir_modes": [
+        "0700",
+        "0750",
+        "0755",
+        "0770",
+        "0771"
+      ],
+      "shell_tmp_label": "u:object_r:shell_data_file:s0",
+      "shell_tmp_prefix": "/data/local/tmp"
+    },
+    "notes": [
+      "G3VENDOR is mounted read-only at /vendor; overlays may add only flat /vendor/<name> files. Stock build.prop and lib64/gps.default.so are hash-preserved and forbidden as overlay targets.",
+      "The G3ROOT data tree lives under /.g3-android-<build>/data; /data overlay entries are staged or baked there (system_data_file, shell_data_file under /data/local/tmp).",
+      "The generic custom-OS handoff hook is opt-in via --option custom_os_hook=1 or --overlay; a hook build emits clean-room g3_custom_os.so for /vendor and expects the handoff script at /data/g3/custom_os_handoff.sh."
+    ],
+    "schema_version": 1,
+    "supported_kinds": [
+      "flat-v1",
+      "script"
+    ],
+    "vendor": {
+      "allow_dirs": false,
+      "allowed_modes": [
+        "0644",
+        "0755"
+      ],
+      "dir": "/vendor",
+      "flat_only": true,
+      "forbidden_dests": [
+        "/vendor/default.prop"
+      ],
+      "label": "u:object_r:vendor_file:s0",
+      "preserve_files_sha256": {
+        "build.prop": "b7872c2f162acd1f13bf51193fa62bbadb2f378e3de631abd041389e0baf3170",
+        "lib64/gps.default.so": "57a7043d91e83775ac792c641e122f5cfc61703ce01225d068bc6d34dda79cfe"
+      }
+    }
+  },
   "device": "e3t_zv902",
   "device_name": "DJI Goggles 3",
   "family": "g3",

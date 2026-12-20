@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Second Sight contributors (adapted from earlynerd/second-sight).
 # See ATTRIBUTION.md and THIRD_PARTY_NOTICES.md.
-# Stage /.g3-android-35808 on the user's G3ROOT ext4 partition from running build 35808 stock mounts.
+# Stage /.g3-android-<build> on the user's G3ROOT ext4 partition from running supported stock mounts.
 # Usage: sh stage_sd_android.sh <root_uuid> <fixture_id> [resume_stage_name]
 set -eu
 set -o pipefail

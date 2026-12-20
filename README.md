@@ -65,6 +65,11 @@ python3 -m odji_sd_builder.cli plan --profile n3-29024 --stock <stock-dir> --out
 python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> --out <out-dir> --zig <zig>
 ```
 
+N3 SD payloads default to SELinux **Permissive** for modding/developer access
+(eMMC stays disabled and `/system` is never touched); add
+`--option selinux=enforcing` for a stock-parity release payload. See
+[`docs/OVERLAY.md`](docs/OVERLAY.md).
+
 The CLI is the primary interface. Output is human-readable by default and
 machine-readable with `--json`.
 
@@ -92,8 +97,26 @@ python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> \
 `bake-overlay-ext4` is an optional host-side helper that bakes a validated
 overlay into a copy of an ext4 image with `debugfs` (never the source image or
 a device). See [`docs/OVERLAY.md`](docs/OVERLAY.md) for the profile/manifest
-schemas, the N3 N3ROOT/N3VENDOR baked-card plan, SD init handoff integration
-and safety limits.
+schemas, the N3 and G3 baked-card plans, SD init handoff integration and safety
+limits.
+
+Both G3 profiles (`g3-35808` and `g3-38460`) declare a `custom_os` policy for
+flat `/vendor` files (G3VENDOR) plus the `/data` tree, preserving stock
+`build.prop` and `lib64/gps.default.so`. Generic custom-OS handoff is opt-in on
+G3 and keeps the stock UI fallback:
+
+```sh
+python3 -m odji_sd_builder.cli plan --profile g3-38460 --stock <stock-dir> \
+  --out <out-dir> --option custom_os_hook=1
+python3 -m odji_sd_builder.cli build --profile g3-38460 --stock <stock-dir> \
+  --out <out-dir> --root-uuid <uuid> --zig <zig> --option custom_os_hook=1
+```
+
+The hook build adds the generic `g3_custom_os` service to `sdsvc.x` (on
+trigger `sd_os_handoff`), emits the clean-room Zig-built preload
+`g3_custom_os.so` for `/vendor/g3_custom_os.so`, and expects the local handoff
+script at `/data/g3/custom_os_handoff.sh`. Default G3 builds without the option
+keep the stock-UI-only/TinkerGlass handoff unchanged.
 
 ## DVR control
 

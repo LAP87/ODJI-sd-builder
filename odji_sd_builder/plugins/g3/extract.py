@@ -144,6 +144,12 @@ def extract_stock_inputs(output_dir: Path, *, adb: str = "adb", serial: str | No
         _pull_verified(base, f"/system/etc/init/{name}", output_dir / "system_init" / name, digest)
     for name, (dev_path, digest) in profile.stock_config_files.items():
         _pull_verified(base, dev_path, output_dir / "stock_configs" / name, digest)
+    vendor_build_prop = _pull_verified(
+        base,
+        "/vendor/build.prop",
+        output_dir / "vendor_build.prop",
+        profile.stock_vendor_build_prop_sha256,
+    )
 
     # 5. Hash the 28 stock kernel modules directly on device
     print(f"Hashing {len(STOCK_MODULES)} stock kernel modules on device ...")
@@ -165,6 +171,7 @@ def extract_stock_inputs(output_dir: Path, *, adb: str = "adb", serial: str | No
         "stock_fdt_sha256": sha256(fdt_blob).hexdigest(),
         "stock_fdt_normalized_sha256": fdt_norm,
         "stock_logo_sha256": STOCK_LOGO_SHA256,
+        "vendor_build_prop_sha256": sha256(vendor_build_prop).hexdigest(),
         "module_count": len(lines),
     }
     (output_dir / "extract_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

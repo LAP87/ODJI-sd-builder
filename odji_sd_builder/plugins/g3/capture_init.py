@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Second Sight contributors (adapted from earlynerd/second-sight).
 # See ATTRIBUTION.md and THIRD_PARTY_NOTICES.md.
-"""One-shot pre-free 576 KiB kernel .init capture for DJI Goggles 3 build 35808.
+"""One-shot pre-free 576 KiB kernel .init capture for DJI Goggles 3 (35808/38460).
 
-On retail build 35808, start_dji_system.sh executes:
+On supported retail builds, start_dji_system.sh executes:
     rm -rf /data/remote_cache
     ...
     cat /proc/deferred_initcalls &   # triggers free_initmem() in ~300 ms
@@ -15,7 +15,7 @@ free_initmem() has already wiped physical 0xEE0000..0xF6FFFF), capture runs
 on-device inside an early-boot one-shot helper compiled locally from clean-room
 C by Zig (zero DJI IP, zero kernel memory writes, SELinux stays Enforcing):
 
-  1. Verifies stock build 35808, battery level, /vendor/build.prop, and
+  1. Verifies the supported stock build (profile pins), battery level, /vendor/build.prop, and
      /vendor/lib64/gps.default.so. Saves local backups + capture_restore.json.
   2. Auto-detects the /vendor GPS hook state:
      - Bone-stock goggles (public default, gps.default.so == 57a7043d...):

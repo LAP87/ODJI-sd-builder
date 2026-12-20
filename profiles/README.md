@@ -13,6 +13,12 @@ they never contain firmware files, binaries, serial numbers or keys.
 | `n3-29024.json` | N3 | `e3t_zv300` | `01.00.0900` | `29024` | Ready (ODJI N3 findings) |
 | `g2-19109.json` | G2 | `e3t_zv900` | `01.12.0000` | `19109` | Partial scaffold (stock validation only; kernel/FDT pins missing) |
 
+The two G3 profiles declare an optional `custom_os` overlay policy for flat
+`/vendor` files (G3VENDOR) and the `/data` tree, with stock vendor `build.prop`
+and `lib64/gps.default.so` hash-preserved. G3's generic custom-OS handoff hook
+is opt-in via `--option custom_os_hook=1` or `--overlay`; see
+[`docs/OVERLAY.md`](../docs/OVERLAY.md).
+
 G2 has its own plugin/profile derived from our own hardware observations; the
 current bench build `10.00.81.84` / `19109` validates stock files but refuses
 to build until the production kernel/FDT pins are derived. G3 build `32055` has partial findings in OpenDJI

@@ -36,16 +36,16 @@ VALIDATED_ROOT_UUID = "b56472c3-6916-4d3f-9ad2-ddffd241993b"
 VALIDATED_ATTEMPT = "a3c1d4a553214fc13d8aa5037b2b11f7"
 VALIDATED_HASHES = {
     "Image": "499e8c61c4f39e73d4f3bad86fe5ef0fc029aee701cbaacf8066c0f69b951e62",
-    "retail-ram.dtb": "a18fedbc083149b273909f486df7e9fa5709c2e17f5594d8a5357cc4bb1d22e5",
+    "retail-ram.dtb": "32550a5bb16599f15819b20e1c012886c1220017b7b3076df63018f8af93c987",
     "rootfs.cpio.gz": "b981084cf0302dde975ba276599a09177c1c456a498e3c87818c94810e128483",
-    "bootargs": "dc33550c8f80f5376d90e2dd039f574e9ef645096b5ad070ace50524baa531ed",
+    "bootargs": "70e212faab763f5bba4b151231da117300ecd0b215c07b7491441e88b96c7355",
     "root_uuid": "34fcf6db246c5e6c2e487d7f0103f109946cae0fe0288d188368f2fd2b7e7332",
     "sd-mount": "ad31ca1229bdb3fdccdbc28de7f6a10d43696848b8f51545ccbfa44f747fc2f8",
     "n3dm": "2f605bb487b73988eeec587e1c04b4e41be20fb0fc2ef76d5e88639cae088004",
-    "manifest.json": "95e414782b0c0f7bb832ea823b8205459faa7d1d1d4d16de9e87137a1e169ce2",
-    "payload.sha256": "4d1229b793a7a21e8bb2a1f6207ab4400bbcda675b8af814b6a0c9088dcd3ed8",
+    "manifest.json": "fb7c5870307447a66cdcfb9225254843df99aa02d9a9235c3679bf596f26be9c",
+    "payload.sha256": "fc64f385ca67a15e2e2e3f718e1ab7aa5361b1bd6b9feb3750491b6eafa3668f",
     "payload-report.json": "ab9df5fc4573bcddcc4f7e17b209f26adaa44fd390984c43eb7e8995a503ed32",
-    "checksums.sha256": "14e4e8de28f417415e2424bde24943674086787c71abb0605caaf277bff3ae45",
+    "checksums.sha256": "37c46031a779454c23306f25df30249047547d9fb7dba1e714f82adf287d4da0",
     "configs/sdsvc.x": "30bbe475c5ffba6e53af1379912dcce2f971dc06ed7a53688b9b0b7a3c91f096",
     "configs/sd_android_bootstrap.sh": "188e9639dbed6dadc33c421e50aa3a2e59f9ad4d02af229be552b617fa3f6ba9",
     "configs/fstab.e3t": "cb7a9a6772d8edb3eb4de6244da054d8c769950554962aa998ee90a29a4fae84",
@@ -124,6 +124,9 @@ class N3LocalBuildTests(unittest.TestCase):
         self.assertEqual(result["profile"], "n3-29024")
         self.assertEqual(result["manifest"]["root_uuid"], VALIDATED_ROOT_UUID)
         self.assertEqual(result["manifest"]["attempt"], VALIDATED_ATTEMPT)
+        self.assertEqual(result["manifest"]["selinux"], "permissive")
+        self.assertIn("androidboot.selinux=permissive", result["manifest"]["bootargs"])
+        self.assertNotIn("enforcing=1", result["manifest"]["bootargs"])
         self.assertTrue(all(result["manifest"]["checks"].values()))
 
     def test_rootfs_membership_and_fail_closed_absence(self) -> None:
@@ -244,27 +247,31 @@ class N3LocalBuildTests(unittest.TestCase):
         self.assertFalse((OUT / "n3_custom_os.so").exists())
 
     def test_invalid_custom_os_hook_option_fails_closed(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "out"
-            proc = subprocess.run(
-                [
-                    sys.executable, "-m", "odji_sd_builder.cli", "build",
-                    "--profile", "n3-29024",
-                    "--stock", str(STOCK),
-                    "--out", str(out),
-                    "--root-uuid", VALIDATED_ROOT_UUID,
-                    "--zig", str(ZIG),
-                    "--option", "custom_os_hook=maybe",
-                    "--json",
-                ],
-                cwd=REPO,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("custom_os", proc.stderr)
-            self.assertFalse((out / "n3_custom_os.so").exists())
+        for option, needle in (
+            ("custom_os_hook=maybe", "custom_os"),
+            ("selinux=disabled", "selinux"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "out"
+                proc = subprocess.run(
+                    [
+                        sys.executable, "-m", "odji_sd_builder.cli", "build",
+                        "--profile", "n3-29024",
+                        "--stock", str(STOCK),
+                        "--out", str(out),
+                        "--root-uuid", VALIDATED_ROOT_UUID,
+                        "--zig", str(ZIG),
+                        "--option", option,
+                        "--json",
+                    ],
+                    cwd=REPO,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(needle, proc.stderr)
+                self.assertFalse((out / "n3_custom_os.so").exists())
 
     def test_validate_stock_cli_on_local_artifacts(self) -> None:
         proc = subprocess.run(
@@ -417,8 +424,13 @@ class N3LocalHookBuildTests(unittest.TestCase):
                 sym.name for sym in dynsym.iter_symbols()
                 if sym.name and sym["st_shndx"] == "SHN_UNDEF"
             ]
-            self.assertIn("environ", imports)
+            # Freestanding preload reads /proc/self/environ itself; it must not
+            # depend on a libc `environ` symbol at constructor time.
+            self.assertNotIn("environ", imports)
         manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["selinux"], "permissive")
+        self.assertIn("androidboot.selinux=permissive", manifest["bootargs"])
+        self.assertNotIn("enforcing=1", manifest["bootargs"])
         hook = manifest["custom_os_hook"]
         self.assertEqual(hook["service"], "n3_custom_os")
         self.assertEqual(hook["carrier"], "/system/bin/dji_glasses")

@@ -7,8 +7,10 @@
  * stock dji_services SELinux domain without adding policy.
  *
  * Fail-closed contract:
+ *   - Reads /proc/self/environ directly (a freestanding preload cannot rely on
+ *     a resolved libc `environ` symbol at constructor time).
  *   - Requires N3_CUSTOM_OS=1, euid 0, and N3_CUSTOM_OS_SCRIPT pointing to a
- *     readable regular file under /data/n3/ ending in .sh.
+ *     readable regular file under /data/n3/ or /vendor/ ending in .sh.
  *   - Removes LD_PRELOAD from the child environment (prevents recursion) and
  *     execs /system/bin/sh <script> boot.
  *   - On any missing/invalid prerequisite, exits silently leaving the stock
@@ -22,6 +24,7 @@
 #define DATA_PREFIX "/data/"
 #define VENDOR_PREFIX "/vendor/"
 #define SHELL_PATH "/system/bin/sh"
+#define ENVIRON_PATH "/proc/self/environ"
 
 #define AT_FDCWD (-100L)
 #define O_RDONLY 0L
@@ -32,6 +35,7 @@
 
 #define NR_openat 56L
 #define NR_close 57L
+#define NR_read 63L
 #define NR_fstat 80L
 #define NR_exit_group 94L
 #define NR_geteuid 175L
@@ -39,6 +43,7 @@
 
 #define MAX_ENV 128
 #define MAX_SCRIPT 120
+#define MAX_ENVIRON 8192
 
 struct kstat {
     uint64_t st_dev;
@@ -62,7 +67,8 @@ struct kstat {
     uint32_t __unused[2];
 };
 
-extern char **environ;
+static char env_buf[MAX_ENVIRON];
+static char *child_env[MAX_ENV];
 
 static inline long sc0(long nr)
 {
@@ -149,38 +155,65 @@ static int valid_script(const char *path)
 __attribute__((constructor))
 static void n3_custom_os_handoff(void)
 {
-    char **env = environ;
-    char *child_env[MAX_ENV];
     char *script = NULL;
+    int marked = 0;
     int child_count = 0;
     long fd;
+    long n = 0;
     struct kstat st;
 
-    if (!env || sc0(NR_geteuid) != 0)
+    if (sc0(NR_geteuid) != 0)
         sc1(NR_exit_group, 0);
 
-    for (char **entry = env; *entry; entry++) {
-        if (equals(*entry, ENV_MARKER))
+    fd = sc3(NR_openat, AT_FDCWD, (long)ENVIRON_PATH, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        sc1(NR_exit_group, 0);
+    while (n < MAX_ENVIRON - 1) {
+        long got = sc3(NR_read, fd, (long)(env_buf + n), MAX_ENVIRON - 1 - n);
+        if (got <= 0)
+            break;
+        n += got;
+    }
+    sc1(NR_close, fd);
+    env_buf[n] = '\0';
+
+    char *p = env_buf;
+    while (p < env_buf + n) {
+        char *end = p;
+        while (end < env_buf + n && *end)
+            end++;
+        *end = '\0';
+        if (end == p) {
+            p++;
             continue;
-        if (starts_with(*entry, ENV_SCRIPT)) {
-            const char *candidate = *entry + sizeof(ENV_SCRIPT) - 1;
+        }
+        if (equals(p, ENV_MARKER)) {
+            marked = 1;
+            p = end + 1;
+            continue;
+        }
+        if (starts_with(p, ENV_SCRIPT)) {
+            char *candidate = p + sizeof(ENV_SCRIPT) - 1;
             if (!valid_script(candidate))
                 sc1(NR_exit_group, 0);
             if (script && !equals(script, candidate))
                 sc1(NR_exit_group, 0);
-            script = (char *)candidate;
+            script = candidate;
+            p = end + 1;
+            continue;
         }
+        if (starts_with(p, "LD_PRELOAD=")) {
+            p = end + 1;
+            continue;
+        }
+        if (child_count >= MAX_ENV - 1)
+            sc1(NR_exit_group, 0);
+        child_env[child_count++] = p;
+        p = end + 1;
     }
-    if (!script)
-        sc1(NR_exit_group, 0);
+    child_env[child_count] = NULL;
 
-    /* Confirm the marker is present (env has only our init service value). */
-    int marked = 0;
-    for (char **entry = env; *entry; entry++) {
-        if (equals(*entry, ENV_MARKER))
-            marked = 1;
-    }
-    if (!marked)
+    if (!marked || !script)
         sc1(NR_exit_group, 0);
 
     fd = sc3(NR_openat, AT_FDCWD, (long)script, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
@@ -193,15 +226,6 @@ static void n3_custom_os_handoff(void)
     sc1(NR_close, fd);
     if ((st.st_mode & S_IFMT) != S_IFREG)
         sc1(NR_exit_group, 0);
-
-    for (char **entry = env; *entry; entry++) {
-        if (starts_with(*entry, "LD_PRELOAD="))
-            continue;
-        if (child_count >= MAX_ENV - 1)
-            sc1(NR_exit_group, 0);
-        child_env[child_count++] = *entry;
-    }
-    child_env[child_count] = NULL;
 
     char *const argv[] = {
         (char *)SHELL_PATH,

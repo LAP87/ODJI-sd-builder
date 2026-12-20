@@ -172,7 +172,10 @@ def build_sd_dtb(stock_fdt: bytes, bootargs: str, profile: BuildProfile | None =
 
     original = parse_fdt(stock_fdt)
     if len(original) != 1220:
-        raise ValueError(f"Expected 1,220 nodes in stock FDT, got {len(original)}")
+        raise ValueError(
+            f"Expected 1,220 nodes in stock FDT for build {profile.build_incremental}, "
+            f"got {len(original)}"
+        )
     if set(original["/chosen"]["props"]) != {"bootargs", "linux,initrd-start", "linux,initrd-end"}:
         raise ValueError("Unexpected /chosen properties in stock FDT")
 
