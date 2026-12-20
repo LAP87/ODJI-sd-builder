@@ -75,6 +75,129 @@ class N3ProfileTests(unittest.TestCase):
         self.assertEqual(n3_plugin.get_plugin().name, "n3")
 
 
+class N3UsbAndHandoffUnitTests(unittest.TestCase):
+    def test_usb_detach_and_function_actions_are_ordered_and_idempotent(self) -> None:
+        detach = configs._usb_detach_actions()
+        self.assertEqual(
+            detach[0], 'write /sys/kernel/config/usb_gadget/g1/UDC ""'
+        )
+        self.assertEqual(
+            detach[1:],
+            [
+                f"rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f{index}"
+                for index in range(1, 9)
+            ],
+        )
+        actions = configs._usb_function_actions(
+            "rndis,mass_storage,bulk,acm,adb",
+            ((1, "rndis.0"), (2, "mass_storage.0"), (8, "ffs.adb")),
+            maxpacket=True,
+        )
+        self.assertEqual(
+            actions[0],
+            'write /sys/kernel/config/usb_gadget/g1/configs/c.1/strings/0x409/configuration '
+            '"rndis,mass_storage,bulk,acm,adb"',
+        )
+        self.assertEqual(
+            actions[1],
+            'write /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4/maxpacket "65536"',
+        )
+        self.assertTrue(all(line.startswith("symlink ") for line in actions[2:5]))
+        self.assertEqual(actions[-2], 'write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"')
+        self.assertEqual(actions[-1], "setprop sys.usb.state ${sys.usb.config}")
+        prepare = configs._usb_prepare_actions(include_adb=True)
+        self.assertIn("start adbd", prepare)
+        self.assertIn("wait /dev/usb-ffs/adb/ep2 5", prepare)
+        self.assertIn("start usb_bulk_raw_01", prepare)
+        self.assertIn("wait /dev/usb-ffs/bulk1/ep2 5", prepare)
+        self.assertIn("wait /sys/class/udc/f9100000.usb 5", prepare)
+        self.assertLess(
+            prepare.index("wait /dev/usb-ffs/bulk1/ep2 5"),
+            prepare.index("wait /sys/class/udc/f9100000.usb 5"),
+        )
+        self.assertNotIn("start adbd", configs._usb_prepare_actions(include_adb=False))
+
+    def test_custom_os_hook_resolution_defaults_and_fail_closed(self) -> None:
+        self.assertIsNone(configs.resolve_custom_os_hook(None))
+        self.assertIsNone(configs.resolve_custom_os_hook(False))
+        self.assertIsNone(configs.resolve_custom_os_hook("0"))
+        defaults = configs.resolve_custom_os_hook(True)
+        self.assertEqual(defaults["service"], "n3_custom_os")
+        self.assertEqual(defaults["carrier"], "/system/bin/dji_glasses")
+        self.assertEqual(defaults["preload"], "/vendor/n3_custom_os.so")
+        self.assertEqual(defaults["script"], "/data/n3/custom_os_handoff.sh")
+        self.assertEqual(defaults["trigger"], "sd_os_handoff")
+        profile_shape = configs.resolve_custom_os_hook(
+            {"schema_version": 1, "boot": {"handoff_trigger": "sd_os_handoff"}}
+        )
+        self.assertEqual(profile_shape["service"], "n3_custom_os")
+        custom = configs.resolve_custom_os_hook(
+            {
+                "schema_version": 1,
+                "boot": {
+                    "handoff_trigger": "custom_os_handoff",
+                    "service": "custom_os_boot",
+                    "script": "/data/custom_os/handoff.sh",
+                    "carrier": "/system/bin/dji_glasses",
+                    "preload": "/vendor/custom_os_preload.so",
+                    "gates": {"bootmode_normal": "0"},
+                },
+            }
+        )
+        self.assertEqual(custom["trigger"], "custom_os_handoff")
+        self.assertEqual(custom["service"], "custom_os_boot")
+        self.assertEqual(custom["preload"], "/vendor/custom_os_preload.so")
+        self.assertEqual(custom["script"], "/data/custom_os/handoff.sh")
+        for bad in (
+            {"carrier": "/system/bin/sh"},
+            {"preload": "/system/evil.so"},
+            {"preload": "/vendor/evil.txt"},
+            {"trigger": "1bad"},
+            {"script": "/system/handoff.sh"},
+            {"script": "/data/n3/../escape.sh"},
+            {"script": "/data/n3/tinkerglass.sh"},
+            {"service": "raven_boot"},
+            {"service": "Bad Name"},
+            "maybe",
+            42,
+        ):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                configs.resolve_custom_os_hook(bad)
+        with self.assertRaises(ValueError):
+            configs.generate_sdsvc({}, {}, custom_os={"carrier": "/system/bin/sh"})
+
+    def test_custom_os_build_option_resolution(self) -> None:
+        self.assertIsNone(configs.resolve_custom_os_options({}))
+        self.assertIsNone(configs.resolve_custom_os_options({"custom_os_hook": "0"}))
+        self.assertEqual(
+            configs.resolve_custom_os_options({"custom_os_hook": "1"})["service"],
+            "n3_custom_os",
+        )
+        self.assertEqual(
+            configs.resolve_custom_os_options({"custom_os": "/local/overlay"})["script"],
+            "/data/n3/custom_os_handoff.sh",
+        )
+        self.assertEqual(
+            configs.resolve_custom_os_options({"overlay": True})["service"],
+            "n3_custom_os",
+        )
+        self.assertIsNone(configs.resolve_custom_os_options({"custom_os": "none"}))
+        self.assertEqual(
+            configs.resolve_custom_os_options(
+                {}, {"custom_os": {"schema_version": 1, "boot": {}}}
+            )["service"],
+            "n3_custom_os",
+        )
+        self.assertIsNone(
+            configs.resolve_custom_os_options(
+                {"custom_os_hook": "0"}, {"custom_os": {"boot": {}}}
+            )
+        )
+        for bad in ({"custom_os_hook": "maybe"}, {"custom_os": 42}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                configs.resolve_custom_os_options(bad)
+
+
 class N3CleanRoomTests(unittest.TestCase):
     def test_no_binary_blobs_or_host_paths_inside_n3_plugin(self) -> None:
         forbidden_ext = {".img", ".bin", ".dtb", ".so", ".ko", ".fw", ".cpio", ".gz", ".exe"}
@@ -98,11 +221,18 @@ class N3CleanRoomTests(unittest.TestCase):
         ):
             self.assertTrue((N3_DIR / "asm" / name).is_file(), name)
         for name in (
-            "n3dm.c", "sd_android_mount.c", "sd_android_bootstrap.sh",
-            "sd_android_early_mount.rc", "sd_android.fstab",
-            "sd_android_vendor.sh", "sd_android_vold.sh", "partition_device.sh",
+            "n3dm.c", "n3_custom_os.c", "sd_android_mount.c",
+            "sd_android_bootstrap.sh", "sd_android_early_mount.rc",
+            "sd_android.fstab", "sd_android_vendor.sh", "sd_android_vold.sh",
+            "partition_device.sh",
         ):
             self.assertTrue((N3_DIR / "templates" / name).is_file(), name)
+        carrier = (N3_DIR / "templates" / "n3_custom_os.c").read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier: MIT", carrier)
+        self.assertIn("N3_CUSTOM_OS", carrier)
+        self.assertIn("LD_PRELOAD=", carrier)
+        for name in ("tinkerglass", "raven"):
+            self.assertNotIn(name, carrier.lower())
         doc = json.loads((N3_DIR / "cold_state_rules.json").read_text(encoding="utf-8"))
         self.assertEqual(doc["rule_count"], len(doc["rules"]))
         self.assertIn("5.4.123-rt59-g9f5c230d0af7-ab29024", doc["supported_releases"])

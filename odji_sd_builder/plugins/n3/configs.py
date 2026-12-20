@@ -80,6 +80,178 @@ N3_NOTES = {
     "dji_blackbox.rc": "dji_blackbox_v2 only; stock v1 dji_blackbox service omitted",
 }
 
+N3_FORBIDDEN_VENDOR_NAMES = ("tinkerglass", "raven")
+
+# Generic custom-OS handoff contract. The optional hook uses the stock
+# dji_glasses binary only as a carrier into the stock dji_services domain (the
+# same known-good transition used by external launchers) and loads a tiny MIT
+# preload which execs a data-side script. No custom-OS names live in sdsvc.x.
+CUSTOM_OS_HOOK_DEFAULTS = {
+    "service": "n3_custom_os",
+    "carrier": "/system/bin/dji_glasses",
+    "preload": "/vendor/n3_custom_os.so",
+    "script": "/data/n3/custom_os_handoff.sh",
+    "trigger": "sd_os_handoff",
+}
+CUSTOM_OS_SCRIPT_ENV = "N3_CUSTOM_OS_SCRIPT"
+
+
+def _validate_custom_os_hook(config: dict) -> dict:
+    allowed = {}
+    boot = config.get("boot") if isinstance(config.get("boot"), dict) else config
+    if not isinstance(boot, dict):
+        raise ValueError("custom_os hook config must be a mapping")
+    for key in CUSTOM_OS_HOOK_DEFAULTS:
+        allowed[key] = boot.get(key, CUSTOM_OS_HOOK_DEFAULTS[key])
+        if key == "trigger" and "handoff_trigger" in boot:
+            allowed[key] = boot["handoff_trigger"]
+    for key, value in allowed.items():
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"custom_os hook {key} must be a non-empty string")
+        if any(name in value.lower() for name in N3_FORBIDDEN_VENDOR_NAMES):
+            raise ValueError(f"custom_os hook {key} must not contain vendor-OS names: {value!r}")
+    if not re.fullmatch(r"[a-z][a-z0-9_]{2,31}", allowed["service"]):
+        raise ValueError(f"invalid custom_os hook service name: {allowed['service']!r}")
+    if not re.fullmatch(r"[a-z][a-z0-9_]{2,31}", allowed["trigger"]):
+        raise ValueError(f"invalid custom_os hook trigger: {allowed['trigger']!r}")
+    if allowed["carrier"] != "/system/bin/dji_glasses":
+        raise ValueError("custom_os hook carrier must be /system/bin/dji_glasses")
+    if not re.fullmatch(r"/vendor/[A-Za-z0-9._-]+\.so", allowed["preload"]):
+        raise ValueError(f"invalid custom_os hook preload path: {allowed['preload']!r}")
+    script = allowed["script"]
+    if (
+        not re.fullmatch(r"/(?:data|vendor)/[A-Za-z0-9._/-]+\.sh", script)
+        or ".." in script
+        or "//" in script
+    ):
+        raise ValueError(f"invalid custom_os hook script path: {script!r}")
+    return allowed
+
+
+def resolve_custom_os_hook(custom_os: bool | str | dict | None) -> dict | None:
+    """Resolve an optional generic custom-OS handoff config, failing closed.
+
+    ``None``/``False`` keeps the default stock-UI-only init profile. ``True``
+    enables the default generic paths. A mapping may use the profile
+    ``custom_os.boot`` fields (``service``, ``carrier``, ``preload``,
+    ``script``, ``handoff_trigger``); invalid or vendor-specific values raise.
+    """
+    if custom_os is None or custom_os is False:
+        return None
+    if custom_os is True:
+        return dict(CUSTOM_OS_HOOK_DEFAULTS)
+    if isinstance(custom_os, str):
+        low = custom_os.strip().lower()
+        if low in {"", "0", "false", "no", "off"}:
+            return None
+        if low in {"1", "true", "yes", "on"}:
+            return dict(CUSTOM_OS_HOOK_DEFAULTS)
+        raise ValueError(f"invalid custom_os hook option value: {custom_os!r}")
+    if not isinstance(custom_os, dict):
+        raise ValueError("custom_os hook config must be a mapping or bool")
+    if not custom_os:
+        return dict(CUSTOM_OS_HOOK_DEFAULTS)
+    if "boot" in custom_os:
+        boot = custom_os["boot"]
+        if boot is None or boot is False:
+            return None
+        if not isinstance(boot, dict):
+            raise ValueError("custom_os.boot must be a mapping")
+        return _validate_custom_os_hook({"boot": boot} if boot else {})
+    return _validate_custom_os_hook(custom_os)
+
+
+def resolve_custom_os_options(options: dict, profile_data: dict | None = None) -> dict | None:
+    """Read the optional build option for the generic custom-OS handoff hook.
+
+    Canonical option: ``--option custom_os_hook=1`` (or 0 to disable). Passing
+    ``custom_os``/``overlay`` also enables the hook unless explicitly false.
+    An explicit build option wins over a profile ``custom_os`` block.
+    """
+    explicit = any(key in options for key in ("custom_os_hook", "custom_os", "overlay"))
+    if "custom_os_hook" in options:
+        value = options["custom_os_hook"]
+        if isinstance(value, (bool, str)):
+            return resolve_custom_os_hook(value)
+        raise ValueError("custom_os_hook option must be a boolean or string")
+    for key in ("custom_os", "overlay"):
+        if key not in options:
+            continue
+        value = options[key]
+        if value is None or value is False:
+            continue
+        if isinstance(value, (str, bool, dict)):
+            if isinstance(value, str) and value.strip().lower() in {
+                "", "0", "false", "no", "off", "none",
+            }:
+                continue
+            if isinstance(value, str) and value.strip().lower() in {
+                "1", "true", "yes", "on",
+            }:
+                return resolve_custom_os_hook(True)
+            if isinstance(value, (dict, bool)):
+                resolved = resolve_custom_os_hook(value)
+                if resolved is not None:
+                    return resolved
+                continue
+            # A local overlay path/value requests the baked custom-OS hook.
+            return resolve_custom_os_hook(True)
+        raise ValueError(f"{key} option must be a path, bool or mapping")
+    if explicit:
+        return None
+    if profile_data is not None and profile_data.get("custom_os") is not None:
+        return resolve_custom_os_hook(profile_data.get("custom_os"))
+    return None
+
+
+def _usb_detach_actions() -> list[str]:
+    """Unbind UDC and clear existing configfs function links before relinking."""
+    actions = ['write /sys/kernel/config/usb_gadget/g1/UDC ""']
+    actions += [
+        f"rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f{index}"
+        for index in range(1, 9)
+    ]
+    return actions
+
+
+def _usb_prepare_actions(include_adb: bool) -> list[str]:
+    """Start FunctionFS services and wait for descriptors/UDC before linking."""
+    actions = []
+    if include_adb:
+        actions += ["start adbd", "wait /dev/usb-ffs/adb/ep2 5"]
+    actions += [
+        "start usb_bulk_raw",
+        "start usb_bulk_raw_04",
+        "start usb_bulk_raw_05",
+        "start usb_bulk_raw_06",
+        "start usb_bulk_raw_01",
+        "wait /dev/usb-ffs/bulk/ep2 5",
+        "wait /dev/usb-ffs/bulk4/ep2 5",
+        "wait /dev/usb-ffs/bulk5/ep2 5",
+        "wait /dev/usb-ffs/bulk6/ep2 5",
+        "wait /dev/usb-ffs/bulk1/ep2 5",
+    ]
+    actions.append("wait /sys/class/udc/f9100000.usb 5")
+    return actions
+
+
+def _usb_function_actions(name: str, links: tuple[tuple[int, str], ...], maxpacket: bool) -> list[str]:
+    actions = [
+        f'write /sys/kernel/config/usb_gadget/g1/configs/c.1/strings/0x409/configuration "{name}"',
+    ]
+    if maxpacket:
+        actions.append('write /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4/maxpacket "65536"')
+    for index, function in links:
+        actions.append(
+            f"symlink /sys/kernel/config/usb_gadget/g1/functions/{function} "
+            f"/sys/kernel/config/usb_gadget/g1/configs/c.1/f{index}"
+        )
+    actions += [
+        'write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"',
+        "setprop sys.usb.state ${sys.usb.config}",
+    ]
+    return actions
+
 def read_sections(data: bytes) -> dict[str, list[str]]:
     sections: dict[str, list[str]] = {}
     header = None
@@ -123,7 +295,10 @@ def stock_actions(rc: dict[str, list[str]], event: str, *prefixes: str) -> list[
 
 
 
-def generate_sdsvc(stock: dict, profile_data: dict) -> bytes:
+def generate_sdsvc(
+    stock: dict, profile_data: dict, custom_os: bool | str | dict | None = None
+) -> bytes:
+    custom_os_hook = resolve_custom_os_hook(custom_os)
     pins = profile_data["stock_hashes"]
     boot_modules = list(profile_data["boot_modules"])
     rc = read_sections(stock["init.rc"])
@@ -393,7 +568,7 @@ def generate_sdsvc(stock: dict, profile_data: dict) -> bytes:
         "chmod 0660 /sys/power/wake_lock",
         "chmod 0660 /sys/power/wake_unlock",
         "start sys_perf_log",
-        "trigger sd_os_handoff",
+        f"trigger {custom_os_hook['trigger'] if custom_os_hook else 'sd_os_handoff'}",
     ]
     cfg["on boot"] = boot
 
@@ -467,58 +642,51 @@ def generate_sdsvc(stock: dict, profile_data: dict) -> bytes:
         "mount functionfs bulk6 /dev/usb-ffs/bulk6 mode=0777,uid=2000,gid=2000",
         "mount functionfs bulk1 /dev/usb-ffs/bulk1 mode=0777,uid=2000,gid=2000",
         "setprop service.adb.tcp.port -1",
-        "setprop sys.usb.config adb",
+        # Enforcing ADB su cannot set sys.usb.config (system_radio_prop), so
+        # boot directly into the composite profile with DUML MI4 + ADB.
+        "setprop sys.usb.config rndis,mass_storage,bulk,acm,adb",
     ]
     cfg["on property:sys.usb.config=none"] = [
         'write /sys/kernel/config/usb_gadget/g1/UDC ""',
         "stop adbd",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f1",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f2",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f3",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f4",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f5",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f6",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f7",
-        "rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f8",
+        *[
+            f"rm /sys/kernel/config/usb_gadget/g1/configs/c.1/f{index}"
+            for index in range(1, 9)
+        ],
         "setprop sys.usb.state ${sys.usb.config}",
     ]
     cfg["on property:sys.usb.config=adb"] = [
         "start adbd",
         "wait /dev/usb-ffs/adb/ep2 5",
         "wait /sys/class/udc/f9100000.usb 5",
-        'write /sys/kernel/config/usb_gadget/g1/configs/c.1/strings/0x409/configuration "adb"',
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.adb /sys/kernel/config/usb_gadget/g1/configs/c.1/f1",
-        'write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"',
-        "setprop sys.usb.state ${sys.usb.config}",
+        *_usb_detach_actions(),
+        *_usb_function_actions("adb", ((1, "ffs.adb"),), maxpacket=False),
     ]
     cfg["on property:sys.usb.config=rndis,mass_storage,bulk,acm,adb"] = [
-        "start adbd",
-        "wait /dev/usb-ffs/adb/ep2 5",
-        'write /sys/kernel/config/usb_gadget/g1/configs/c.1/strings/0x409/configuration "rndis,mass_storage,bulk,acm,adb"',
-        'write /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4/maxpacket "65536"',
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/rndis.0 /sys/kernel/config/usb_gadget/g1/configs/c.1/f1",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/mass_storage.0 /sys/kernel/config/usb_gadget/g1/configs/c.1/f2",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk /sys/kernel/config/usb_gadget/g1/configs/c.1/f3",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4 /sys/kernel/config/usb_gadget/g1/configs/c.1/f4",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk5 /sys/kernel/config/usb_gadget/g1/configs/c.1/f5",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk6 /sys/kernel/config/usb_gadget/g1/configs/c.1/f6",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk1 /sys/kernel/config/usb_gadget/g1/configs/c.1/f7",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.adb /sys/kernel/config/usb_gadget/g1/configs/c.1/f8",
-        'write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"',
-        "setprop sys.usb.state ${sys.usb.config}",
+        *_usb_prepare_actions(include_adb=True),
+        *_usb_detach_actions(),
+        *_usb_function_actions(
+            "rndis,mass_storage,bulk,acm,adb",
+            (
+                (1, "rndis.0"), (2, "mass_storage.0"), (3, "ffs.bulk"),
+                (4, "ffs.bulk4"), (5, "ffs.bulk5"), (6, "ffs.bulk6"),
+                (7, "ffs.bulk1"), (8, "ffs.adb"),
+            ),
+            maxpacket=True,
+        ),
     ]
     cfg["on property:sys.usb.config=rndis,mass_storage,bulk,acm"] = [
-        'write /sys/kernel/config/usb_gadget/g1/configs/c.1/strings/0x409/configuration "rndis,mass_storage,bulk,acm"',
-        'write /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4/maxpacket "65536"',
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/rndis.0 /sys/kernel/config/usb_gadget/g1/configs/c.1/f1",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/mass_storage.0 /sys/kernel/config/usb_gadget/g1/configs/c.1/f2",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk /sys/kernel/config/usb_gadget/g1/configs/c.1/f3",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4 /sys/kernel/config/usb_gadget/g1/configs/c.1/f4",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk5 /sys/kernel/config/usb_gadget/g1/configs/c.1/f5",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk6 /sys/kernel/config/usb_gadget/g1/configs/c.1/f6",
-        "symlink /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk1 /sys/kernel/config/usb_gadget/g1/configs/c.1/f7",
-        'write /sys/kernel/config/usb_gadget/g1/UDC "f9100000.usb"',
-        "setprop sys.usb.state ${sys.usb.config}",
+        *_usb_prepare_actions(include_adb=False),
+        *_usb_detach_actions(),
+        *_usb_function_actions(
+            "rndis,mass_storage,bulk,acm",
+            (
+                (1, "rndis.0"), (2, "mass_storage.0"), (3, "ffs.bulk"),
+                (4, "ffs.bulk4"), (5, "ffs.bulk5"), (6, "ffs.bulk6"),
+                (7, "ffs.bulk1"),
+            ),
+            maxpacket=True,
+        ),
     ]
 
     # Remaining stock integration services
@@ -532,17 +700,40 @@ def generate_sdsvc(stock: dict, profile_data: dict) -> bytes:
         raise ValueError(f"overlapping init sections: {sorted(cfg.keys() & extras.keys())}")
     cfg.update(extras)
 
-    # Generic custom-OS handoff point (no Tinkerglass/vendor integration generated).
-    cfg["on sd_os_handoff"] = [
-        "setprop sys.n3_sd_os.handoff_ready 1",
-    ]
+    # Generic custom-OS handoff point. The optional service uses stock
+    # dji_glasses only as the known-good dji_services carrier and never stops
+    # the stock UI; a missing/broken preload or script exits and stock UI stays.
+    if custom_os_hook is not None:
+        service_header = f"service {custom_os_hook['service']} {custom_os_hook['carrier']}"
+        if service_header in cfg or service_header in extras:
+            raise ValueError(f"custom_os hook service collides with existing section: {service_header}")
+        cfg[service_header] = [
+            "user root",
+            "group root system input",
+            "disabled",
+            "oneshot",
+            "setenv PATH /system/bin:/system/xbin:/vendor/bin",
+            f"setenv LD_PRELOAD {custom_os_hook['preload']}",
+            "setenv N3_CUSTOM_OS 1",
+            f"setenv {CUSTOM_OS_SCRIPT_ENV} {custom_os_hook['script']}",
+        ]
+    handoff_actions = ["setprop sys.n3_sd_os.handoff_ready 1"]
+    if custom_os_hook is not None:
+        handoff_actions.append(f"start {custom_os_hook['service']}")
+    handoff_trigger = custom_os_hook["trigger"] if custom_os_hook else "sd_os_handoff"
+    handoff_key = f"on {handoff_trigger}"
+    if handoff_key in cfg:
+        raise ValueError(f"custom_os hook trigger collides with existing section: {handoff_key}")
+    cfg[handoff_key] = handoff_actions
 
     # Safety assertions
     declared = [h.split()[1] for h in cfg if h.startswith("service ")]
     if len(set(declared)) != len(declared) or N3_EXCLUDED_SERVICES.intersection(declared):
         raise ValueError("excluded or duplicate service in generated sdsvc.x")
     for h, acts in cfg.items():
-        if any(p in h for p in N3_EXCLUDED_PROPERTIES) or "tinkerglass" in h.lower():
+        if any(p in h for p in N3_EXCLUDED_PROPERTIES) or any(
+            name in h.lower() for name in N3_FORBIDDEN_VENDOR_NAMES
+        ):
             raise ValueError(f"excluded or forbidden section header: {h}")
         for line in acts:
             low = line.lower()
@@ -559,19 +750,29 @@ def generate_sdsvc(stock: dict, profile_data: dict) -> bytes:
                     "restorecon /dev/block/by-name/factory_raw",
                     "restorecon /dev/block/by-name/cali_raw1",
                 )))
-                or "tinkerglass" in low
+                or any(name in low for name in N3_FORBIDDEN_VENDOR_NAMES)
                 or any(p in line for p in N3_EXCLUDED_PROPERTIES)
                 or "start_dji_system" in line
                 or "init_part" in line
                 or "upgrade_test" in line
             ):
                 raise ValueError(f"forbidden action in N3 SD init profile: {line}")
+            if "ld_preload" in low and custom_os_hook is None:
+                raise ValueError(f"unexpected LD_PRELOAD without custom_os hook: {line}")
+            if "ld_preload" in low and line != f"setenv LD_PRELOAD {custom_os_hook['preload']}":
+                raise ValueError(f"unexpected LD_PRELOAD in custom_os hook: {line}")
 
-    rendered = (
+    header_lines = [
         f"# Build {profile_data["build_incremental"]} N3 SD OS init profile "
-        f"(generated from stock N3 build {profile_data["build_incremental"]}; subtree {pins["subtree_name"]}).\n"
-        "# Generic custom-OS integration point: on sd_os_handoff (no vendor-specific boot script embedded).\n\n"
-    ) + "\n\n".join(
+        f"(generated from stock N3 build {profile_data["build_incremental"]}; subtree {pins["subtree_name"]}).",
+        "# Generic custom-OS integration point: on sd_os_handoff (no vendor-specific boot script embedded).",
+    ]
+    if custom_os_hook is not None:
+        header_lines.append(
+            f"# Optional generic custom-OS hook: service {custom_os_hook['service']} "
+            f"preloads {custom_os_hook['preload']} and runs {custom_os_hook['script']}; stock UI fallback stays armed."
+        )
+    rendered = "\n".join(header_lines) + "\n\n" + "\n\n".join(
         "\n".join([h, *(f"    {l}" for l in acts)]) for h, acts in cfg.items()
     ) + "\n"
     return rendered.encode("utf-8")

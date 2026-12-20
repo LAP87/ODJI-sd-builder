@@ -13,7 +13,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from elftools.elf.elffile import ELFFile
+
 from odji_sd_builder.core.cpio import read_cpio_newc
+from odji_sd_builder.plugins.n3 import configs as n3_configs
 
 REPO = Path(__file__).resolve().parents[1]
 HOME = Path.home()
@@ -34,17 +37,17 @@ VALIDATED_ATTEMPT = "a3c1d4a553214fc13d8aa5037b2b11f7"
 VALIDATED_HASHES = {
     "Image": "499e8c61c4f39e73d4f3bad86fe5ef0fc029aee701cbaacf8066c0f69b951e62",
     "retail-ram.dtb": "a18fedbc083149b273909f486df7e9fa5709c2e17f5594d8a5357cc4bb1d22e5",
-    "rootfs.cpio.gz": "f7c161baa10959b9093e43e6a01b010a5c5255cc29bc24e1b440bf58774ade43",
+    "rootfs.cpio.gz": "b981084cf0302dde975ba276599a09177c1c456a498e3c87818c94810e128483",
     "bootargs": "dc33550c8f80f5376d90e2dd039f574e9ef645096b5ad070ace50524baa531ed",
     "root_uuid": "34fcf6db246c5e6c2e487d7f0103f109946cae0fe0288d188368f2fd2b7e7332",
     "sd-mount": "ad31ca1229bdb3fdccdbc28de7f6a10d43696848b8f51545ccbfa44f747fc2f8",
     "n3dm": "2f605bb487b73988eeec587e1c04b4e41be20fb0fc2ef76d5e88639cae088004",
-    "manifest.json": "8d081e046dadc33c763a5520025ef05feba27a874df515389a99259f09d02168",
-    "payload.sha256": "a1756872c7420d21f6bc94f9ba45f52bb21bec2242692df98c0a20adcd1f70ba",
+    "manifest.json": "95e414782b0c0f7bb832ea823b8205459faa7d1d1d4d16de9e87137a1e169ce2",
+    "payload.sha256": "4d1229b793a7a21e8bb2a1f6207ab4400bbcda675b8af814b6a0c9088dcd3ed8",
     "payload-report.json": "ab9df5fc4573bcddcc4f7e17b209f26adaa44fd390984c43eb7e8995a503ed32",
-    "checksums.sha256": "93109e14717f820be163fe12be846f9cc25abdc3a1c8c881e1de16fbcbeef445",
-    "configs/sdsvc.x": "c33fd1ecc17f580fdaa9e6d8bf6373ab2af9492893329dc39c5dc1bead0f0598",
-    "configs/sd_android_bootstrap.sh": "47f24f8ef84133b1ef393c6d835e952f34a2f59f6fcda940bb7b550cbf0937c5",
+    "checksums.sha256": "14e4e8de28f417415e2424bde24943674086787c71abb0605caaf277bff3ae45",
+    "configs/sdsvc.x": "30bbe475c5ffba6e53af1379912dcce2f971dc06ed7a53688b9b0b7a3c91f096",
+    "configs/sd_android_bootstrap.sh": "188e9639dbed6dadc33c421e50aa3a2e59f9ad4d02af229be552b617fa3f6ba9",
     "configs/fstab.e3t": "cb7a9a6772d8edb3eb4de6244da054d8c769950554962aa998ee90a29a4fae84",
     "configs/init.mount.rc": "4c600470af1c0287025e5993299f2af1f7f65971aa9b0de7a499fe0a684924bd",
     "configs/media_storage_conf.json": "aa2823ada28ca651e95df5bd523ffccf2c3eeb04ee76a5cb7be04962f3468b41",
@@ -134,6 +137,135 @@ class N3LocalBuildTests(unittest.TestCase):
         self.assertEqual(entries["dev/kmsg"][2], (1, 11))
         self.assertNotIn("vendor/firmware/iris", entries)
 
+    def test_usb_composite_and_adb_triggers_are_idempotent(self) -> None:
+        sdsvc = (OUT / "configs" / "sdsvc.x").read_bytes()
+        sections = n3_configs.read_sections(sdsvc)
+        udc = "/sys/kernel/config/usb_gadget/g1/UDC"
+        config = "/sys/kernel/config/usb_gadget/g1/configs/c.1"
+        prepare = sections["on n3-adb-prepare"]
+        self.assertEqual(prepare[-1], "setprop sys.usb.config rndis,mass_storage,bulk,acm,adb")
+        self.assertNotIn("setprop sys.usb.config adb", prepare)
+        for event, links, maxpacket in (
+            (
+                "adb",
+                ((1, "ffs.adb"),),
+                False,
+            ),
+            (
+                "rndis,mass_storage,bulk,acm,adb",
+                (
+                    (1, "rndis.0"), (2, "mass_storage.0"), (3, "ffs.bulk"),
+                    (4, "ffs.bulk4"), (5, "ffs.bulk5"), (6, "ffs.bulk6"),
+                    (7, "ffs.bulk1"), (8, "ffs.adb"),
+                ),
+                True,
+            ),
+            (
+                "rndis,mass_storage,bulk,acm",
+                (
+                    (1, "rndis.0"), (2, "mass_storage.0"), (3, "ffs.bulk"),
+                    (4, "ffs.bulk4"), (5, "ffs.bulk5"), (6, "ffs.bulk6"),
+                    (7, "ffs.bulk1"),
+                ),
+                True,
+            ),
+        ):
+            actions = sections[f"on property:sys.usb.config={event}"]
+            unbind = actions.index(f'write {udc} ""')
+            removes = [actions.index(f"rm {config}/f{i}") for i in range(1, 9)]
+            config_write = actions.index(f'write {config}/strings/0x409/configuration "{event}"')
+            symlinks = [
+                actions.index(
+                    f"symlink /sys/kernel/config/usb_gadget/g1/functions/{fn} {config}/f{idx}"
+                )
+                for idx, fn in links
+            ]
+            bind = actions.index(f'write {udc} "f9100000.usb"')
+            state = actions.index("setprop sys.usb.state ${sys.usb.config}")
+            self.assertLess(unbind, min(removes))
+            self.assertLess(max(removes), config_write)
+            if maxpacket:
+                maxpacket_write = actions.index(
+                    "write /sys/kernel/config/usb_gadget/g1/functions/ffs.bulk4/maxpacket "
+                    '"65536"'
+                )
+                self.assertLess(config_write, maxpacket_write)
+                self.assertLess(maxpacket_write, min(symlinks))
+            else:
+                self.assertLess(config_write, min(symlinks))
+            self.assertLess(max(symlinks), bind)
+            self.assertLess(bind, state)
+            self.assertIn("wait /sys/class/udc/f9100000.usb 5", actions)
+            self.assertLess(
+                actions.index("wait /sys/class/udc/f9100000.usb 5"), unbind
+            )
+            if event == "adb":
+                self.assertIn("start adbd", actions)
+                self.assertIn("wait /dev/usb-ffs/adb/ep2 5", actions)
+                self.assertLess(
+                    actions.index("wait /dev/usb-ffs/adb/ep2 5"), unbind
+                )
+            if "rndis" in event:
+                for service in (
+                    "usb_bulk_raw", "usb_bulk_raw_04", "usb_bulk_raw_05",
+                    "usb_bulk_raw_06", "usb_bulk_raw_01",
+                ):
+                    self.assertIn(f"start {service}", actions)
+                    self.assertLess(actions.index(f"start {service}"), unbind)
+                for path in (
+                    "/dev/usb-ffs/bulk/ep2", "/dev/usb-ffs/bulk4/ep2",
+                    "/dev/usb-ffs/bulk5/ep2", "/dev/usb-ffs/bulk6/ep2",
+                    "/dev/usb-ffs/bulk1/ep2",
+                ):
+                    wait = f"wait {path} 5"
+                    self.assertIn(wait, actions)
+                    self.assertLess(actions.index(wait), unbind)
+            if event.endswith("adb"):
+                self.assertIn("start adbd", actions)
+                self.assertIn("wait /dev/usb-ffs/adb/ep2 5", actions)
+
+    def test_default_build_has_no_custom_os_hook(self) -> None:
+        sdsvc = (OUT / "configs" / "sdsvc.x").read_bytes()
+        sections = n3_configs.read_sections(sdsvc)
+        self.assertEqual(
+            sections["on sd_os_handoff"], ["setprop sys.n3_sd_os.handoff_ready 1"]
+        )
+        self.assertFalse(any(h.startswith("service n3_custom_os ") for h in sections))
+        text = sdsvc.decode("utf-8").lower()
+        for token in ("tinkerglass", "raven", "ld_preload", "n3_custom_os"):
+            self.assertNotIn(token, text)
+        boot = sections["on boot"]
+        self.assertLess(
+            boot.index("setprop dji.glasses_service 1"),
+            boot.index("trigger sd_os_handoff"),
+        )
+        manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+        self.assertNotIn("custom_os_hook", manifest)
+        self.assertFalse((OUT / "n3_custom_os.so").exists())
+
+    def test_invalid_custom_os_hook_option_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            proc = subprocess.run(
+                [
+                    sys.executable, "-m", "odji_sd_builder.cli", "build",
+                    "--profile", "n3-29024",
+                    "--stock", str(STOCK),
+                    "--out", str(out),
+                    "--root-uuid", VALIDATED_ROOT_UUID,
+                    "--zig", str(ZIG),
+                    "--option", "custom_os_hook=maybe",
+                    "--json",
+                ],
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("custom_os", proc.stderr)
+            self.assertFalse((out / "n3_custom_os.so").exists())
+
     def test_validate_stock_cli_on_local_artifacts(self) -> None:
         proc = subprocess.run(
             [
@@ -178,6 +310,129 @@ class N3LocalBuildTests(unittest.TestCase):
                 timeout=60,
             )
             self.assertNotEqual(proc.returncode, 0)
+
+
+@unittest.skipUnless(HAVE_INPUTS, "local N3 stock artifacts / Zig toolchain not present")
+class N3LocalHookBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = Path(tempfile.mkdtemp(prefix="odji-n3-hook-"))
+        cls.stock = cls.tmp / "stock"
+        cls.out = cls.tmp / "out"
+        cls.work = cls.tmp / "work"
+        (cls.stock / "kernel").mkdir(parents=True)
+        (cls.stock / "fdt").mkdir(parents=True)
+        (cls.stock / "kernel" / "warm-kernel.img").symlink_to(KERNEL)
+        (cls.stock / "kernel" / "init-capture.bin").symlink_to(CAPTURE)
+        (cls.stock / "fdt" / "stock.dtb").symlink_to(STOCK_FDT)
+        (cls.stock / "system").symlink_to(ARCHIVE / "root")
+        (cls.stock / "vendor").symlink_to(ARCHIVE / "root_vendor")
+        (cls.stock / "rootfs").symlink_to(ROOTFS)
+        (cls.stock / "alpine-initramfs-virt-aarch64").symlink_to(ALPINE)
+        cls.proc = subprocess.run(
+            [
+                sys.executable, "-m", "odji_sd_builder.cli", "build",
+                "--profile", "n3-29024",
+                "--stock", str(cls.stock),
+                "--out", str(cls.out),
+                "--work", str(cls.work),
+                "--root-uuid", VALIDATED_ROOT_UUID,
+                "--zig", str(ZIG),
+                "--option", "custom_os_hook=1",
+                "--option", "verify_parity=0",
+                "--json",
+            ],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_hook_build_succeeded_and_sdsvc_contract(self) -> None:
+        self.assertEqual(
+            self.proc.returncode, 0,
+            f"build failed\nstdout:\n{self.proc.stdout}\nstderr:\n{self.proc.stderr}",
+        )
+        sdsvc = (self.out / "configs" / "sdsvc.x").read_bytes()
+        sections = n3_configs.read_sections(sdsvc)
+        header = "service n3_custom_os /system/bin/dji_glasses"
+        self.assertIn(header, sections)
+        self.assertEqual(
+            sections[header],
+            [
+                "user root",
+                "group root system input",
+                "disabled",
+                "oneshot",
+                "setenv PATH /system/bin:/system/xbin:/vendor/bin",
+                "setenv LD_PRELOAD /vendor/n3_custom_os.so",
+                "setenv N3_CUSTOM_OS 1",
+                "setenv N3_CUSTOM_OS_SCRIPT /data/n3/custom_os_handoff.sh",
+            ],
+        )
+        self.assertEqual(
+            sections["on sd_os_handoff"],
+            ["setprop sys.n3_sd_os.handoff_ready 1", "start n3_custom_os"],
+        )
+        self.assertIn("service dji_glasses /system/bin/dji_glasses -g -f", sections)
+        self.assertEqual(sections["on property:dji.glasses_service=1"], ["start dji_glasses"])
+        boot = sections["on boot"]
+        self.assertLess(
+            boot.index("setprop dji.glasses_service 1"),
+            boot.index("trigger sd_os_handoff"),
+        )
+        lower = sdsvc.decode("utf-8").lower()
+        for token in ("tinkerglass", "raven"):
+            self.assertNotIn(token, lower)
+        # Rootfs/bootstrap copies must track the generated sdsvc.x.
+        import hashlib
+
+        sdsvc_sha = hashlib.sha256(sdsvc).hexdigest().encode()
+        bootstrap = (self.out / "configs" / "sd_android_bootstrap.sh").read_bytes()
+        self.assertIn(sdsvc_sha, bootstrap)
+        entries = read_cpio_newc((self.out / "rootfs.cpio.gz").read_bytes())
+        self.assertEqual(entries["n3-sdsvc.x"][1], sdsvc)
+
+    def test_hook_preload_asset_and_manifest(self) -> None:
+        self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
+        so_path = self.out / "n3_custom_os.so"
+        self.assertTrue(so_path.is_file())
+        self.assertEqual(so_path.stat().st_mode & 0o777, 0o644)
+        with so_path.open("rb") as handle:
+            elf = ELFFile(handle)
+            self.assertEqual(elf.header["e_machine"], "EM_AARCH64")
+            self.assertEqual(elf.header["e_type"], "ET_DYN")
+            init_array = elf.get_section_by_name(".init_array")
+            self.assertIsNotNone(init_array)
+            self.assertGreater(init_array["sh_size"], 0)
+            for segment in elf.iter_segments():
+                if segment["p_type"] == "PT_LOAD":
+                    self.assertNotEqual(segment["p_flags"] & 0x3, 0x3)
+            dynsym = elf.get_section_by_name(".dynsym")
+            imports = [
+                sym.name for sym in dynsym.iter_symbols()
+                if sym.name and sym["st_shndx"] == "SHN_UNDEF"
+            ]
+            self.assertIn("environ", imports)
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        hook = manifest["custom_os_hook"]
+        self.assertEqual(hook["service"], "n3_custom_os")
+        self.assertEqual(hook["carrier"], "/system/bin/dji_glasses")
+        self.assertEqual(hook["preload"], "/vendor/n3_custom_os.so")
+        self.assertEqual(hook["preload_output"], "n3_custom_os.so")
+        self.assertEqual(hook["preload_mode"], "0644")
+        self.assertEqual(hook["preload_sha256"], _sha256(so_path))
+        self.assertEqual(hook["script"], "/data/n3/custom_os_handoff.sh")
+        self.assertEqual(hook["trigger"], "sd_os_handoff")
+        self.assertEqual(manifest["files"]["n3_custom_os.so"]["sha256"], _sha256(so_path))
+        checksums = (self.out / "checksums.sha256").read_text(encoding="utf-8")
+        self.assertIn(f"{_sha256(so_path)}  n3_custom_os.so", checksums)
+        result = json.loads(self.proc.stdout)
+        self.assertIn("n3_custom_os.so", result["files"])
 
 
 if __name__ == "__main__":

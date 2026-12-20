@@ -17,6 +17,8 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
+from elftools.elf.elffile import ELFFile
+
 from ...core.artifacts import sha256_bytes, sha256_file
 from ...core.cpio import pack_newc_gzip, read_cpio_newc
 from . import configs
@@ -29,7 +31,7 @@ from .fdt import (
 )
 from .kernel_build import build_kernel_image
 from .stock import StockPaths, load_stock
-from .zig_tools import compile_static_aarch64, find_zig
+from .zig_tools import compile_shared_aarch64, compile_static_aarch64, find_zig
 
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -66,6 +68,29 @@ def _compile_static(zig: Path, source: Path, output: Path, work_dir: Path) -> by
     return compile_static_aarch64(zig, source, output)
 
 
+def _compile_custom_os_preload(zig: Path, output: Path, work_dir: Path) -> bytes:
+    os.environ.setdefault("ZIG_LOCAL_CACHE_DIR", str(work_dir / "zig-local"))
+    os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR", str(work_dir / "zig-global"))
+    data = compile_shared_aarch64(
+        zig, TEMPLATES_DIR / "n3_custom_os.c", output,
+        soname=output.name,
+    )
+    with output.open("rb") as handle:
+        elf = ELFFile(handle)
+        if elf.header["e_machine"] != "EM_AARCH64" or elf.header["e_type"] != "ET_DYN":
+            raise ValueError(f"{output.name} is not an AArch64 shared library")
+        init_array = elf.get_section_by_name(".init_array")
+        if init_array is None or init_array["sh_size"] == 0:
+            raise ValueError(f"{output.name} is missing its constructor")
+        for segment in elf.iter_segments():
+            if segment["p_type"] == "PT_LOAD" and (segment["p_flags"] & 0x3) == 0x3:
+                raise ValueError(f"{output.name} violates W^X (writable+executable segment)")
+    if not data.startswith(b"\x7fELF"):
+        raise ValueError(f"{output.name} is not an ELF binary")
+    output.chmod(0o644)
+    return data
+
+
 def resolve_root_uuid_and_attempt(profile_data: dict, options: dict) -> tuple[UUID, str]:
     pins = profile_data["stock_hashes"]
     raw_uuid = options.get("root_uuid") or pins["example_root_uuid"]
@@ -97,6 +122,7 @@ def build_payload(
 
     zig = find_zig(options.get("zig"))
     root_uuid, attempt = resolve_root_uuid_and_attempt(profile_data, options)
+    custom_os_hook = configs.resolve_custom_os_options(options, profile_data)
 
     warm = paths.warm_kernel.read_bytes()
     capture = paths.init_capture.read_bytes()
@@ -181,7 +207,7 @@ def build_payload(
     (out_dir / "root_uuid").write_text(str(root_uuid) + "\n", encoding="ascii")
 
     # 4. N3 configs + bootstrap rendered with the selected UUID and attempt.
-    sdsvc = configs.generate_sdsvc(stock, profile_data)
+    sdsvc = configs.generate_sdsvc(stock, profile_data, custom_os=custom_os_hook)
     dvr = configs.generate_dvr_storage_json(stock)
     sd_fstab, vold_fstab, early_rc = configs.generate_fstab_files(stock, TEMPLATES_DIR)
     bootstrap = configs.render_bootstrap(
@@ -224,6 +250,13 @@ def build_payload(
     )
     n3dm_path = out_dir / "n3dm"
     n3dm = _compile_static(zig, TEMPLATES_DIR / "n3dm.c", n3dm_path, work_dir)
+    custom_os_so = None
+    custom_os_so_name = None
+    if custom_os_hook is not None:
+        custom_os_so_name = Path(custom_os_hook["preload"]).name
+        custom_os_so = _compile_custom_os_preload(
+            zig, out_dir / custom_os_so_name, work_dir
+        )
 
     # 6. Extract open-source Alpine busybox/musl from cached/downloaded initramfs.
     alpine_entries = read_cpio_newc(_load_alpine_initramfs(paths, work_dir))
@@ -329,10 +362,27 @@ def build_payload(
             "initramfs_readback_ok": True,
         },
     }
+    if custom_os_hook is not None:
+        manifest["custom_os_hook"] = {
+            "service": custom_os_hook["service"],
+            "carrier": custom_os_hook["carrier"],
+            "preload": custom_os_hook["preload"],
+            "preload_output": custom_os_so_name,
+            "preload_mode": "0644",
+            "preload_sha256": sha256_bytes(custom_os_so or b""),
+            "script": custom_os_hook["script"],
+            "trigger": custom_os_hook["trigger"],
+            "stock_ui_fallback": "on boot arms dji.glasses_service=1 before sd_os_handoff",
+        }
     for name in ("Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid", "sd-mount", "payload.sha256"):
         manifest["files"][name] = {
             "bytes": (out_dir / name).stat().st_size,
             "sha256": sha256_file(out_dir / name),
+        }
+    if custom_os_hook is not None:
+        manifest["files"][custom_os_so_name] = {
+            "bytes": (out_dir / custom_os_so_name).stat().st_size,
+            "sha256": sha256_file(out_dir / custom_os_so_name),
         }
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -341,10 +391,13 @@ def build_payload(
         json.dumps(kernel_report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     lines = []
-    for name in (
+    checksum_names = [
         "Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid",
         "sd-mount", "payload.sha256", "manifest.json",
-    ):
+    ]
+    if custom_os_hook is not None:
+        checksum_names.append(custom_os_so_name)
+    for name in checksum_names:
         lines.append(f"{sha256_file(out_dir / name)}  {name}")
     (out_dir / "checksums.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -361,6 +414,8 @@ def build_payload(
         "payload-report.json": out_dir / "payload-report.json",
         "checksums.sha256": out_dir / "checksums.sha256",
     }
+    if custom_os_hook is not None:
+        output_files[custom_os_so_name] = out_dir / custom_os_so_name
     for name in files_cfg:
-        output_files[f"configs/{name}"] = cfg_dir / name
+        output_files[f"configs/{name}"] = out_dir / "configs" / name
     return {"manifest": manifest, "files": output_files, "stock": stock}

@@ -36,7 +36,8 @@
   "kernel_release": "5.4.123-rt59-g9f5c230d0af7-ab29024",
   "notes": [
     "boot payload is built from user-supplied stock artifacts; patched kernel and stock system/vendor are never committed here",
-    "boot_modules order matches stock product_config.sh: codec_pm and codec_* load before vc_encoder so /dev/hx280 (JPEG thumbnail encoder) exists for DVR finalization"
+    "boot_modules order matches stock product_config.sh: codec_pm and codec_* load before vc_encoder so /dev/hx280 (JPEG thumbnail encoder) exists for DVR finalization",
+    "optional --option custom_os_hook=1 (or custom_os/overlay) adds generic service n3_custom_os on sd_os_handoff, builds n3_custom_os.so for /vendor/n3_custom_os.so, and expects the baked /data/n3/custom_os_handoff.sh; default builds keep the stock-UI-only handoff"
   ],
   "partitions": [
     {
