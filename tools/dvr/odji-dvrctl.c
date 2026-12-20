@@ -516,6 +516,18 @@ int main(int argc, char **argv)
     void *h = NULL;
     int rc = 1;
     if (client_open(&h) != 0) goto out;
+    {
+        int probe_state = -1;
+        int pr = get_state(h, id, &probe_state);
+        if (pr == -1004) {
+            fprintf(stderr,
+                    "RecorderService unavailable (ret %d): the client cannot reach the "
+                    "binder service; run inside dji_services (root ADB su lacks permission "
+                    "on Enforcing builds)\n", pr);
+            fflush(NULL);
+            _exit(1);
+        }
+    }
 
     if (!strcmp(cmd, "status")) {
         (void)have_id;

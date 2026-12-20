@@ -117,6 +117,9 @@ NormalRecord; a kill-switch file (`/data/dji/odji_dvr.off`) disables it.
   Neo 2 live video + OSD, host CLI pull verified; hook host mock tests pass.
 - **G3 (`e3t_zv902`, 1600/38460):** same stock `RecorderService` /
   `libMediaRecorderClient.so` exported API and the same `RecordManager`
-  symbols/offsets; `/dev/hx280` and `test_record_client` exist. Expected to
-  work, but not live-tested with this tool yet; treat as compatible-candidate
-  until verified on a G3 SD/stock session.
+  symbols/offsets; `/dev/hx280` and `test_record_client` exist. A quick stock
+  Enforcing test confirmed the helper binary loads and runs on G3, but root
+  ADB (`su:s0`) is denied the binder service (`RecorderService unavailable
+  (ret -1004)`), exactly the domain boundary described above; run it in
+  `dji_services` or via the hook for a real G3 recording test. Treat G3 as a
+  compatible candidate until that live recording is verified.
