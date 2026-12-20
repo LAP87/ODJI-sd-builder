@@ -104,6 +104,35 @@ def cmd_list_plugins(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dvr(args: argparse.Namespace) -> int:
+    from .dvr import DvrError, run_dvr
+
+    try:
+        result = run_dvr(
+            args.action,
+            serial=args.serial,
+            helper=args.helper,
+            adb=args.adb,
+            seconds=args.seconds,
+            fps=args.fps,
+            record_id=args.id,
+            wait_ms=args.wait_ms,
+            pull_dir=args.pull,
+        )
+    except (DvrError, ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(result, indent=2, sort_keys=True, default=str))
+    else:
+        print(result.get("output", "").rstrip())
+        if result.get("pulled"):
+            print(f"Pulled to {result['pulled']}")
+        elif result.get("pull_error"):
+            print(f"error: pull failed: {result['pull_error']}", file=sys.stderr)
+    return 0 if result.get("ok") else 1
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     from .core.platform import doctor_report
 
@@ -246,6 +275,29 @@ def main(argv: list[str] | None = None) -> int:
     lpl = sub.add_parser("list-plugins", help="list plugin metadata")
     lpl.add_argument("--json", action="store_true")
     lpl.set_defaults(fn=cmd_list_plugins)
+
+    dvr = sub.add_parser(
+        "dvr",
+        help="control the stock DVR (NormalRecord) on a connected N3/G3 over ADB",
+        epilog=(
+            "Requires the odji-dvrctl helper (build it with tools/dvr/build.sh "
+            "or pass --helper). The helper is pushed to /data/local/tmp and run "
+            "on the device; use record --seconds N --pull DIR to record to the SD "
+            "card and copy the clip back. Avoid --id 1 (BackgroundRecord writes "
+            "to internal eMMC storage)."
+        ),
+    )
+    dvr.add_argument("action", choices=["status", "info", "start", "stop", "record", "fps"])
+    dvr.add_argument("--serial", required=True, help="ADB serial of the goggles (e.g. N3SDADB)")
+    dvr.add_argument("--helper", type=Path, help="path to built odji-dvrctl (default tools/dvr/build/odji-dvrctl or $ODJI_DVRCTL)")
+    dvr.add_argument("--adb", help="adb executable or path (or use $ADB/PATH)")
+    dvr.add_argument("--seconds", type=float, help="recording seconds for 'record'")
+    dvr.add_argument("--fps", help="frame rate for start/record/fps, e.g. 60000/1001")
+    dvr.add_argument("--id", type=int, default=0, help="record id (0 NormalRecord/SD; avoid 1 BackgroundRecord/eMMC)")
+    dvr.add_argument("--wait-ms", type=int, help="state-change timeout in ms")
+    dvr.add_argument("--pull", type=Path, help="pull the finished clip into this host directory")
+    dvr.add_argument("--json", action="store_true")
+    dvr.set_defaults(fn=cmd_dvr)
 
     doc = sub.add_parser("doctor", help="report host platform, tools, plugins and profiles (no device access)")
     doc.add_argument("--profiles-dir", type=Path)

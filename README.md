@@ -68,6 +68,15 @@ python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> --ou
 The CLI is the primary interface. Output is human-readable by default and
 machine-readable with `--json`.
 
+## DVR control
+
+The optional DVR helper controls the stock `NormalRecord` recorder (what the
+goggles panel shows, including live video and OSD) and can pull the finished
+clip over ADB. Build it with `tools/dvr/build.sh`, then use
+`python3 -m odji_sd_builder.cli dvr record --serial <serial> --seconds N --pull <dir>`.
+See [`docs/DVR.md`](docs/DVR.md) for the architecture, hook/Raven integration
+and current N3/G3 compatibility notes.
+
 ## Platform support
 
 The core and plugins are pure Python (plus host-side Zig cross-compilation of
