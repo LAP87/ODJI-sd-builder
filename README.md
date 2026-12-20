@@ -48,6 +48,12 @@ because we do not currently have hardware access to derive and validate them.
 See [`profiles/README.md`](profiles/README.md) for the schema and contribution
 rules.
 
+## Verification status
+
+- **G3 38460 profile (`01.00.1600`, build `38460`):** all pins were verified against live-extracted 38460 stock artifacts (including the pre-free `kernel_init.bin`); `validate-stock`, `plan`, the default `build`, and the opt-in `custom_os_hook=1` build pass at `9926392` (`90` tests).
+- **Live 38460 SD-card OS:** on 2026-12-20 a G3 build 38460 booted a second-sight-provisioned SD OS (`G3SDADB`, `G3ROOT`/`G3VENDOR`/`G3VIDEO` mounts, internal eMMC disabled, stock services running, card-present autoboot installed). That live boot used the second-sight flow, not a hook-enabled `ODJI SD Builder` custom-OS overlay.
+- **G3 custom-OS hook:** the clean-room `g3_custom_os` hook is opt-in and build/test-validated only; a live hook boot with the overlay-provided preload/handoff script remains an open validation step. See [`docs/OVERLAY.md`](docs/OVERLAY.md) for the card/overlay contract.
+
 ## Quick start
 
 Requires Python 3.12+ (`pip install -e .` or run from the checkout). Building a
