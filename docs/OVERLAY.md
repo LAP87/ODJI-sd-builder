@@ -1,0 +1,280 @@
+# Custom-OS overlays and baked-card planning
+
+`ODJI SD Builder` can validate and stage **local, user-supplied** custom-OS
+overlays into copies of card directory trees or ext4 images. The core
+(`odji_sd_builder/core/overlay.py`) is goggle- and firmware-agnostic: all
+device-specific roots, labels, modes and handoff fields come from a profile's
+optional `custom_os` block and from the local overlay manifest.
+
+**Nothing from an overlay is shipped in this repository.** Overlay payloads,
+firmware images, scripts and manifests stay on the owner's host (for example
+in a git-ignored directory); only synthetic test fixtures live in `tests/`.
+Keep third-party payloads (including AGPL-licensed custom OSes) outside this
+MIT repository and preserve their own notices when distributing a locally
+built card.
+
+## Safety boundary
+
+- Allowed write roots come from the profile (defaults: `/vendor` and `/data`).
+- `/system`, `/boot`, `/cache`, `/dev`, `/proc` and `/sys` are always forbidden
+  as overlay targets, regardless of profile data.
+- Manifest source paths are relative to the overlay directory and are opened
+  without following symlinks. Symlinks anywhere in a source path are rejected.
+- Every file has mandatory `mode`, `label`, `size` and `sha256`; sources are
+  hashed during validation and re-hashed while copying.
+- Destination trees/images are copied or staged only after all hashes,
+  conflicts and preserved-file checks pass. Existing destination symlinks are
+  rejected.
+- No device/USB/ADB access is performed by any command here. `bake-overlay-ext4`
+  only operates on a copy of a host image file and refuses the same
+  source/destination path.
+
+## Profile `custom_os` schema
+
+Existing profiles without this block remain valid and use the generic default
+policy (flat `/vendor` files with `vendor_file`, `/data` tree with
+`system_data_file`/`shell_data_file`). A profile can narrow or extend the
+policy with:
+
+```json
+"custom_os": {
+  "schema_version": 1,
+  "supported_kinds": ["flat-v1", "script"],
+  "allowed_roots": ["/vendor", "/data"],
+  "vendor": {
+    "dir": "/vendor",
+    "flat_only": true,
+    "label": "u:object_r:vendor_file:s0",
+    "allowed_modes": ["0644", "0755"],
+    "forbidden_dests": ["/vendor/lib64/gps.default.so"],
+    "preserve_files_sha256": {"lib64/gps.default.so": "<64-hex stock sha256>"}
+  },
+  "data": {
+    "dir": "/data",
+    "default_label": "u:object_r:system_data_file:s0",
+    "shell_tmp_label": "u:object_r:shell_data_file:s0",
+    "default_mode": "0771",
+    "allowed_modes": ["0600", "0640", "0644", "0755", "0771"],
+    "dir_modes": ["0700", "0750", "0755", "0770", "0771"],
+    "shell_tmp_prefix": "/data/local/tmp"
+  },
+  "boot": {
+    "handoff_trigger": "custom_os_handoff",
+    "service": "custom_os_boot",
+    "script": "/data/custom_os/handoff.sh",
+    "carrier": "/system/bin/fake_ui",
+    "preload": "/vendor/custom_os_preload.so",
+    "gates": {
+      "bootmode_path": "/sys/bootmode",
+      "bootmode_normal": "0",
+      "aging_state": "/data/dji/amt/state",
+      "aging_modes": ["aging_test", "link"]
+    }
+  }
+}
+```
+
+Field notes (fail-closed; unknown keys are rejected):
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | Must be `1`. |
+| `supported_kinds` | Optional allowlist of manifest `kind` / `boot.kind` tokens. OS-specific tokens are profile data, not core code. |
+| `allowed_roots` | Optional; if present must match the configured vendor and data dirs. Forbidden roots are rejected. |
+| `vendor.dir`, `data.dir` | Absolute, normalized target roots (must be distinct, non-overlapping, not forbidden). |
+| `vendor.flat_only` | Default `true`: only direct files under `vendor.dir` (one path component). |
+| `allow_dirs` | Whether manifest directories are allowed under the root (`false` for flat vendor, `true` for data). |
+| `label` / `allowed_labels` | Full `u:object_r:<type>:s0` context or short `<type>`; normalized to both. |
+| `allowed_modes`, `dir_modes` | Octal strings; special bits (setuid/setgid/sticky) are rejected. |
+| `forbidden_dests` | Absolute target paths that overlay files/dirs may not use. |
+| `preserve_files_sha256` | Map of path relative to the root to expected stock SHA-256. These paths are implicitly forbidden targets and are verified in destination trees/images before/after staging. |
+| `data.shell_tmp_prefix` | Path prefix (default `/data/local/tmp`) whose entries must use `shell_tmp_label` (default `shell_data_file`); set `null` to disable. |
+| `boot` | Generic handoff hook fields consumed by plan/build integration: `handoff_trigger`, `service`, `script` and `preload` (below allowed roots), read-only `carrier` (may be `/system/...`), and free-form `gates`. |
+
+The normalized profile fields are available to plugins through
+`policy_from_profile(profile.data)` and `custom_os_plan_fields(profile.data,
+validated_overlay)`. `plan` attaches `custom_os` fields (policy summary,
+`boot` hook fields and optional `overlay` report) whenever the profile declares
+`custom_os` or `--overlay` is supplied; `build` passes the overlay path through
+`BuildOptions.options["overlay"]` / `["custom_os"]` and records the fields in
+the manifest.
+
+## Overlay manifest schema (`overlay.json`)
+
+```json
+{
+  "schema_version": 1,
+  "name": "example-local-overlay",
+  "version": "0.1.0-local",
+  "kind": "script",
+  "provenance": {
+    "source": "local checkout or build output",
+    "license": "AGPL-3.0-or-later",
+    "redistributable": false
+  },
+  "dirs": [
+    {"target": "/data/example", "mode": "0771", "uid": 0, "gid": 0,
+     "label": "system_data_file"}
+  ],
+  "files": [
+    {
+      "src": "files/vendor/example.so",
+      "target": "/vendor/example.so",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0,
+      "label": "vendor_file",
+      "size": 1234,
+      "sha256": "<64-hex sha256>"
+    }
+  ],
+  "boot": {
+    "kind": "script",
+    "script": "/vendor/example.sh",
+    "state": {"disabled_marker": "/data/example/disabled"}
+  }
+}
+```
+
+Rules:
+
+- `schema_version` must be `1`. Unknown top-level/entry fields are rejected.
+- `name`, `version`, `kind`, `provenance`, `notes` and `boot` are optional
+  metadata; `name`/`version` default to `custom-overlay`/`0`. If the profile
+  sets `supported_kinds`, the manifest must declare a matching `kind` or
+  `boot.kind` (they must agree if both are present).
+- `files` is mandatory (aliases: `vendor_files` + `data_files`, with `dest` as
+  an alias for `target`). `dirs` is optional (alias: `data_dirs`). Do not mix
+  the alias forms.
+- Every file entry requires `target`/`dest`, `mode`, `label`, `size`, `sha256`.
+  `src` is required unless the source lives at
+  `<overlay-root>/<target without leading slash>`, in which case it may be
+  omitted. `mode` is a 3–4 digit octal string normalized to 4 digits; `uid`/
+  `gid` default to `0`.
+- `sha256` must be 64 hex characters, `size` must match the source bytes, and
+  the declared `mode`/`label` must be allowed by the target root policy.
+- Targets are normalized absolute paths below an allowed root, with safe
+  `[A-Za-z0-9._+-]` components, no `.`/`..`, no trailing/repeated slashes and
+  no control characters. Vendor targets are flat when `flat_only` is true.
+- Entries under the data root's `shell_tmp_prefix` must use the shell label.
+- Duplicate targets, file targets used as another target's parent, and
+  forbidden/preserved stock paths are rejected.
+- `boot` is free-form JSON metadata for plugins; string values beginning with
+  `/` are checked as safe absolute paths (metadata such as a `/system/...`
+  read-only carrier is allowed; it is not a write target).
+- `overlay_digest` is a deterministic SHA-256 over the normalized, sorted
+  manifest; `manifest_sha256` is the SHA-256 of the raw manifest file.
+
+## CLI (host-only)
+
+```sh
+# Validate manifest schema, paths, labels, modes and every source hash.
+python3 -m odji_sd_builder.cli validate-overlay \
+  --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> [--json]
+# Optionally apply a profile's custom_os policy:
+python3 -m odji_sd_builder.cli validate-overlay \
+  --profile n3-29024 --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir>
+
+# Stage into host directory copies (copy only after hashes/conflicts pass).
+python3 -m odji_sd_builder.cli stage-overlay \
+  --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --map /vendor=<vendor-tree-copy> --map /data=<data-tree-copy> \
+  [--overwrite] [--json]
+# or --dest-root <tree> to map /vendor -> <tree>/vendor, /data -> <tree>/data
+
+# Optional ext4 copy helper (uses debugfs/e2fsck; never modifies the source).
+python3 -m odji_sd_builder.cli bake-overlay-ext4 \
+  --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --source-image <image-copy-source> --dest-image <new-image-copy> \
+  --map /vendor=/ --map /data=/.n3-android-29024/data \
+  [--overwrite] [--json]
+
+# Plan/build integration hooks:
+python3 -m odji_sd_builder.cli plan --profile n3-29024 --stock <stock-dir> \
+  --out <out-dir> --overlay <overlay-dir>
+python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> \
+  --out <out-dir> --overlay <overlay-dir>
+```
+
+`--profile` is optional; when given, the profile's `custom_os` policy is
+validated and applied. Without it the generic default policy is used.
+`stage-overlay` reports applied modes, requested ownership (applied when host
+permissions allow `chown`), labels/contexts and preserved-file checks.
+`apply_security_labels=True` (API only) may also try to set the host
+`security.selinux` xattr; image baking applies labels with `debugfs`.
+
+## N3 baked-card plan (generic pattern)
+
+N3 card layout and invariants are declared in the N3 profile, not in core:
+
+| Partition | Use | Custom-OS rule |
+|---|---|---|
+| `N3ROOT` (p2, ext4) | SD root clone under `/.n3-android-29024` (`system`, `vendor`, `data`, `cache`, ...), plus payload in `/.n3-boot` | Data-side overlay files/dirs target `/data/...` and are staged under the subtree's `data/` directory (`/.n3-android-29024/data`). Keep the generated `sdsvc.x`/payload copies consistent with the build. |
+| `N3VENDOR` (p4, ext4, fixed label/UUID) | clean stock `/vendor` clone mounted read-only at `/vendor` | Only new flat `/vendor/<name>` files allowed (for example a profile prefix/namespace such as `tg_*` or `raven_*`). Never overwrite stock vendor files; preserved hashes (e.g. `lib64/gps.default.so`) are verified before and after baking. |
+| `N3VIDEO` (p3, exFAT) | media/DVR | **Never** built, formatted, fscked, staged, or written by overlay code or card deploys. Preserve it across rebuilds. |
+| `N3BOOT` (p1, vfat) | optional payload copy | Keep payload copies in sync; no overlay files target it. |
+
+Baking steps (host-only):
+
+1. Obtain the custom-OS files locally from your own build/checkout (user-supplied;
+   never commit them). Generate `overlay.json` with exact modes, labels, sizes
+   and SHA-256 values.
+2. Validate it against the profile policy (`validate-overlay --profile ...`).
+   Profile `vendor` policy is flat-only with `vendor_file` labels and stock
+   preserved hashes; `data` policy allows `system_data_file` and
+   `shell_data_file` (the latter required under the shell temp prefix).
+3. Work on copies of the card trees or images. Stage vendor files into a copy
+   of the vendor tree (or bake into a copy of `N3VENDOR.ext4` with
+   `--map /vendor=/`) and data files into the N3ROOT subtree's `data`
+   directory (or `--map /data=/.n3-android-29024/data`). Verify hashes, modes,
+   ownership and SELinux labels (`u:object_r:vendor_file:s0` for flat vendor,
+   `u:object_r:system_data_file:s0`/`shell_data_file:s0` for data), clean
+   `e2fsck`, and the partition's label/UUID. Leave `N3VIDEO` untouched.
+4. SD init handoff (owned by the n3-init integration): the generated `sdsvc.x`
+   has a generic `on <handoff_trigger>` action from the profile `boot` block
+   (`handoff_trigger`, `service`, `script`, `carrier`, `preload`, `gates`).
+   The hook launches exactly **one** active custom OS per boot, gated by
+   bootmode/aging/kill-switch checks, and always falls back to the stock UI
+   (`dji.glasses_service`/stock service state) on skip, missing files or
+   failure. Do not start two custom-OS triggers from one card; use one
+   overlay/kind per card/profile or a single dispatcher that selects one.
+5. Rebuild the boot payload and any `sdsvc.x` copies/initramfs/bootstrap hash
+   pins when the handoff hook changes; keep `/.n3-boot` and `N3BOOT` copies
+   synchronized.
+6. Deploy only validated image copies for p1/p2/p4 to a backed-up/spare card
+   and never write p3 `N3VIDEO`. Keep card kill switches (early-boot
+   `.n3-boot/DISABLED`, overlay/profile disabled markers, card removal ->
+   stock boot) and verify stock UI fallback and stock eMMC recovery.
+
+Licensing: the MIT builder generates only generic hook/validation/planning
+code. Proprietary/N3-vendor binaries and AGPL-licensed custom-OS payloads
+(such as Tinkerglass or Raven builds) remain owner-supplied local inputs,
+must not be committed to this repository, and keep their original notices in
+any local bundle.
+
+## Optional host-side image helper
+
+`bake_overlay_into_ext4_copy(validated, source_image, dest_image,
+target_prefixes=...)` (and the `bake-overlay-ext4` CLI) copies the source
+image to a temporary file next to `dest_image`, stages the overlay, replays
+`mkdir`/`write`/`sif`/`ea_set` commands with `debugfs`, verifies readback
+(hashes, owner/mode, `security.selinux`), re-checks preserved stock files,
+runs `e2fsck -fn`, confirms the source image hash is unchanged, and only then
+moves the verified copy to `dest_image`. It never writes to a device and
+refuses `source_image == dest_image`. This is a convenience wrapper around
+standard e2fsprogs host tools (the same mechanism used by local image
+assembly scripts); keep any produced images local and out of git.
+
+## Tests and limitations
+
+- `tests/test_overlay.py` covers schema/policy rejection matrices, symlink
+  escape, duplicate/conflicting targets, shell-temp labels, preserved hashes,
+  staging conflicts, CLI validation/staging, clean-room checks and (when
+  e2fsprogs is present) ext4 copy baking with a synthetic temp image.
+- Host mode/ownership is preserved where the host permits `chown` (normally
+  root); otherwise modes and recorded metadata/labels remain available for
+  image tooling. SELinux labels are always validated and reported; applying
+  them to a directory tree depends on host SELinux permissions, while the
+  ext4 helper sets them via `debugfs` xattrs.
+- Changing an overlay requires re-validating and rebuilding the affected
+  card tree/image; there is no runtime install path in this design.

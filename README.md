@@ -68,6 +68,33 @@ python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> --ou
 The CLI is the primary interface. Output is human-readable by default and
 machine-readable with `--json`.
 
+## Custom-OS overlays
+
+Local, user-supplied custom-OS trees can be validated and staged without
+putting any payloads in this repository. Overlays are governed by a profile's
+optional `custom_os` policy (allowed target roots, flat-vendor rules, labels,
+modes, forbidden/preserved stock files) and a manifest with mandatory modes,
+labels, sizes and SHA-256 hashes; `/system`, `/boot` and `/cache` are always
+forbidden.
+
+```sh
+python3 -m odji_sd_builder.cli validate-overlay \
+  --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir>
+python3 -m odji_sd_builder.cli stage-overlay \
+  --manifest <overlay-dir>/overlay.json --overlay-root <overlay-dir> \
+  --map /vendor=<vendor-tree-copy> --map /data=<data-tree-copy>
+python3 -m odji_sd_builder.cli plan --profile n3-29024 --stock <stock-dir> \
+  --out <out-dir> --overlay <overlay-dir>
+python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> \
+  --out <out-dir> --overlay <overlay-dir> --zig <zig>
+```
+
+`bake-overlay-ext4` is an optional host-side helper that bakes a validated
+overlay into a copy of an ext4 image with `debugfs` (never the source image or
+a device). See [`docs/OVERLAY.md`](docs/OVERLAY.md) for the profile/manifest
+schemas, the N3 N3ROOT/N3VENDOR baked-card plan, SD init handoff integration
+and safety limits.
+
 ## DVR control
 
 The optional DVR helper controls the stock `NormalRecord` recorder (what the

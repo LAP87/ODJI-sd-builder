@@ -50,6 +50,12 @@ def _build_options(args: argparse.Namespace, profile: Profile) -> BuildOptions:
         options["attempt"] = args.attempt
     if getattr(args, "zig", None):
         options["zig"] = args.zig
+    if getattr(args, "overlay", None):
+        overlay_path = str(Path(args.overlay))
+        options["overlay"] = overlay_path
+        options.setdefault("custom_os", overlay_path)
+    if getattr(args, "overlay_root", None):
+        options["overlay_root"] = str(Path(args.overlay_root))
     out_dir = Path(args.out) if getattr(args, "out", None) else Path(".")
     work_dir = Path(args.work) if getattr(args, "work", None) else out_dir / ".work"
     return BuildOptions(
@@ -58,6 +64,116 @@ def _build_options(args: argparse.Namespace, profile: Profile) -> BuildOptions:
         out_dir=out_dir,
         options=options,
     )
+
+
+def _validate_overlay_arg(args: argparse.Namespace, profile: Any = None):
+    """Validate --overlay/--overlay-root for plan/build using the profile policy."""
+    from .core.overlay import policy_from_profile, validate_overlay
+
+    overlay = getattr(args, "overlay", None)
+    if not overlay:
+        return None
+    policy = policy_from_profile(profile.data) if profile is not None else None
+    return validate_overlay(
+        Path(overlay), getattr(args, "overlay_root", None), policy=policy
+    )
+
+
+def _parse_map_pairs(pairs: list[str] | None, what: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for item in pairs or []:
+        if "=" not in item:
+            raise ValueError(f"{what} expects KEY=VALUE, got {item!r}")
+        key, value = item.split("=", 1)
+        key = key.strip()
+        if not key or not value:
+            raise ValueError(f"{what} expects non-empty KEY=VALUE, got {item!r}")
+        result[key] = value
+    return result
+
+
+def _overlay_policy_for_args(args: argparse.Namespace):
+    from .core.overlay import policy_from_profile
+
+    if getattr(args, "profile", None):
+        profile = _selected_profile(args)
+        return profile, policy_from_profile(profile.data)
+    return None, None
+
+
+def cmd_validate_overlay(args: argparse.Namespace) -> int:
+    from .core.overlay import overlay_report, validate_overlay
+
+    _profile, policy = _overlay_policy_for_args(args)
+    validated = validate_overlay(
+        Path(args.manifest), args.overlay_root, policy=policy
+    )
+    report = overlay_report(validated)
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True, default=str))
+    else:
+        counts = report["counts"]
+        print(
+            f"OK overlay {report['name']} {report['version']} kind={report['kind']} "
+            f"files={counts['files']} dirs={counts['dirs']} "
+            f"manifest_sha256={report['manifest_sha256']} "
+            f"overlay_digest={report['overlay_digest']}"
+        )
+    return 0
+
+
+def cmd_stage_overlay(args: argparse.Namespace) -> int:
+    from .core.overlay import overlay_report, stage_overlay, validate_overlay
+
+    _profile, policy = _overlay_policy_for_args(args)
+    validated = validate_overlay(
+        Path(args.manifest), args.overlay_root, policy=policy
+    )
+    destinations = _parse_map_pairs(args.map, "--map")
+    report = stage_overlay(
+        validated,
+        destinations or None,
+        tree_root=args.dest_root,
+        overwrite=bool(args.overwrite),
+    )
+    result = {"overlay": overlay_report(validated), "stage": report}
+    if args.json:
+        print(json.dumps(result, indent=2, sort_keys=True, default=str))
+    else:
+        print(
+            f"Staged {report['staged_files']} files and {report['staged_dirs']} dirs "
+            f"(overlay_digest={report['overlay_digest']})"
+        )
+        for root, path in report["destinations"].items():
+            print(f"  {root} -> {path}")
+        for warning in report["warnings"]:
+            print(f"warning: {warning}")
+    return 0
+
+
+def cmd_bake_overlay_ext4(args: argparse.Namespace) -> int:
+    from .core.overlay import bake_overlay_into_ext4_copy, validate_overlay
+
+    _profile, policy = _overlay_policy_for_args(args)
+    validated = validate_overlay(
+        Path(args.manifest), args.overlay_root, policy=policy
+    )
+    prefixes = _parse_map_pairs(args.map, "--map")
+    report = bake_overlay_into_ext4_copy(
+        validated, Path(args.source_image), Path(args.dest_image),
+        target_prefixes=prefixes, overwrite=bool(args.overwrite),
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True, default=str))
+    else:
+        print(
+            f"Baked overlay into image copy {report['dest_image']} "
+            f"files={report['staged_files']} dirs={report['staged_dirs']} "
+            f"sha256={report['dest_sha256']}"
+        )
+        for line in report["image_paths"]["files"]:
+            print(f"  {line['target']} -> {line['image_path']}")
+    return 0
 
 
 def cmd_list_profiles(args: argparse.Namespace) -> int:
@@ -175,9 +291,12 @@ def cmd_validate_stock(args: argparse.Namespace) -> int:
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
+    from .core.overlay import custom_os_plan_fields
+
     profile = _selected_profile(args)
     plugin = load_plugin(profile.plugin)
     opts = _build_options(args, profile)
+    validated = _validate_overlay_arg(args, profile)
     plan_fn = getattr(plugin, "plan", None)
     if callable(plan_fn):
         plan = plan_fn(profile, opts)
@@ -190,6 +309,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
             "out_dir": str(opts.out_dir),
             "stock_validation": report,
         }
+    if validated is not None or profile.data.get("custom_os") is not None:
+        plan["custom_os"] = custom_os_plan_fields(profile.data, validated)
     if args.json:
         print(json.dumps(plan, indent=2, sort_keys=True, default=str))
     else:
@@ -205,11 +326,14 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_build(args: argparse.Namespace) -> int:
+    from .core.overlay import custom_os_plan_fields
+
     profile = _selected_profile(args)
     plugin = load_plugin(profile.plugin)
     if profile.status != "ready":
         raise PluginError(f"profile {profile.id} is {profile.status}, not ready for build")
     opts = _build_options(args, profile)
+    validated = _validate_overlay_arg(args, profile)
     if args.work:
         opts.work_dir.mkdir(parents=True, exist_ok=True)
         result = plugin.build(profile, opts)
@@ -217,14 +341,21 @@ def cmd_build(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory(prefix=f"odji-sd-builder-{profile.id}-") as tmp:
             opts.work_dir = Path(tmp)
             result = plugin.build(profile, opts)
+    if validated is not None or profile.data.get("custom_os") is not None:
+        fields = custom_os_plan_fields(profile.data, validated)
+        if isinstance(result.manifest, dict):
+            result.manifest["custom_os"] = fields
     if args.json:
-        print(json.dumps({
+        out = {
             "profile": profile.id,
             "plugin": plugin.name,
             "out_dir": str(result.out_dir),
             "files": {name: str(path) for name, path in result.files.items()},
             "manifest": result.manifest,
-        }, indent=2, sort_keys=True, default=str))
+        }
+        if isinstance(result.manifest, dict) and "custom_os" in result.manifest:
+            out["custom_os"] = result.manifest["custom_os"]
+        print(json.dumps(out, indent=2, sort_keys=True, default=str))
         return 0
     print(f"Built {profile.id} ({plugin.name}) into {result.out_dir}")
     for name, path in result.files.items():
@@ -251,6 +382,10 @@ def _add_common_build_args(parser: argparse.ArgumentParser, require_out: bool) -
     parser.add_argument("--option", action="append", metavar="KEY=VALUE",
                         help="plugin-specific option (N3: warm_kernel, init_capture, stock_fdt, "
                              "system, vendor, rootfs, alpine_initramfs, verify_parity)")
+    parser.add_argument("--overlay", type=Path, metavar="PATH",
+                        help="optional local custom-OS overlay directory (overlay.json) or manifest file")
+    parser.add_argument("--overlay-root", type=Path,
+                        help="overlay source root when --overlay is a manifest outside it")
     parser.add_argument("--json", action="store_true")
 
 
@@ -311,6 +446,53 @@ def main(argv: list[str] | None = None) -> int:
     vs.add_argument("--stock", required=True, type=Path)
     vs.add_argument("--json", action="store_true")
     vs.set_defaults(fn=cmd_validate_stock)
+
+    vo = sub.add_parser(
+        "validate-overlay",
+        help="validate a local custom-OS overlay manifest and source files (host-only)",
+    )
+    vo.add_argument("--manifest", required=True, type=Path,
+                    help="overlay manifest JSON or directory containing overlay.json")
+    vo.add_argument("--overlay-root", type=Path,
+                    help="overlay source directory (default: manifest parent)")
+    vo.add_argument("--profile", help="optional profile id whose custom_os policy is applied")
+    vo.add_argument("--profiles-dir", type=Path)
+    vo.add_argument("--json", action="store_true")
+    vo.set_defaults(fn=cmd_validate_overlay)
+
+    so = sub.add_parser(
+        "stage-overlay",
+        help="stage a validated local overlay into host directory trees (host-only, no device access)",
+    )
+    so.add_argument("--manifest", required=True, type=Path)
+    so.add_argument("--overlay-root", type=Path)
+    so.add_argument("--dest-root", type=Path,
+                    help="host tree where each target root maps to dest-root/<root without slash>")
+    so.add_argument("--map", action="append", metavar="ROOT=DIR",
+                    help="explicit target root mapping, e.g. --map /vendor=build/vendor")
+    so.add_argument("--overwrite", action="store_true", help="replace existing regular file targets")
+    so.add_argument("--profile", help="optional profile id whose custom_os policy is applied")
+    so.add_argument("--profiles-dir", type=Path)
+    so.add_argument("--json", action="store_true")
+    so.set_defaults(fn=cmd_stage_overlay)
+
+    bo = sub.add_parser(
+        "bake-overlay-ext4",
+        help="copy an ext4 image and bake a validated overlay into the copy with debugfs (host-only)",
+    )
+    bo.add_argument("--manifest", required=True, type=Path)
+    bo.add_argument("--overlay-root", type=Path)
+    bo.add_argument("--source-image", required=True, type=Path)
+    bo.add_argument("--dest-image", required=True, type=Path)
+    bo.add_argument("--map", action="append", metavar="ROOT=PREFIX", required=True,
+                    help="in-image directory prefix for each overlay root, e.g. --map /vendor=/ "
+                         "--map /data=/.n3-android-29024/data")
+    bo.add_argument("--overwrite", action="store_true",
+                    help="replace an existing dest image or existing regular file targets")
+    bo.add_argument("--profile", help="optional profile id whose custom_os policy is applied")
+    bo.add_argument("--profiles-dir", type=Path)
+    bo.add_argument("--json", action="store_true")
+    bo.set_defaults(fn=cmd_bake_overlay_ext4)
 
     pl = sub.add_parser("plan", help="validate stock and print the plugin build plan")
     _add_common_build_args(pl, require_out=False)
