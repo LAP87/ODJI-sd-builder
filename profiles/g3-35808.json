@@ -1,0 +1,34 @@
+{
+  "build_incremental": "35808",
+  "device": "e3t_zv902",
+  "device_name": "DJI Goggles 3",
+  "family": "g3",
+  "firmware_version": "01.00.1500",
+  "id": "g3-35808",
+  "kernel_release": "5.4.123-rt59-g9f5c230d0af7-ab35808",
+  "plugin": "g3",
+  "references": [
+    "https://github.com/earlynerd/second-sight"
+  ],
+  "schema_version": 1,
+  "source": "earlynerd/second-sight (MIT) \u2014 build pins adapted as metadata; no firmware included",
+  "status": "ready",
+  "stock_hashes": {
+    "build_incremental": "35808",
+    "dji_json_sha256": "3d2858884dfb10e2d3d1f7af6b85f9204efb5ca7f8b6c819c4bdd85277eded95",
+    "extra_product_properties": [],
+    "extra_root_services": [],
+    "firmware_version": "01.00.1500",
+    "init_text_sha256": "53ace1085e18ef99ffba268dd0b4025ce18fa041ae6c51af29ff0758802206b5",
+    "kallsyms_relative_base_at": 11945256,
+    "kallsyms_symbol_count": 86569,
+    "kernel_release": "5.4.123-rt59-g9f5c230d0af7-ab35808",
+    "product_config_sha256": "00de97f581aecf7b2b7c7442598a0fbc0582495d32ee2590966dd0a543e47c5b",
+    "spi_slave_mic_ko_sha256": "628d5f0b2ac7ce2d385710e416388b992073c90b92a7b63525c78714c356d2e2",
+    "stock_fdt_normalized_sha256": "28e23c1b89ffd3eee25d56897af887110e527c4290d2b72db81c1d9965ab69e1",
+    "stock_init_rc_sha256": "c16011d67fb9c3db36f70e97b919a23ca333c26083f49567f89088c92d86f2b3",
+    "stock_vendor_build_prop_sha256": "b7872c2f162acd1f13bf51193fa62bbadb2f378e3de631abd041389e0baf3170",
+    "symbol_aliases": {},
+    "system_map_sha256": "a53f5d10b8807080ec1aceed7d1fa5f564125ba615f3b3bd7ff3ad7236133bde"
+  }
+}

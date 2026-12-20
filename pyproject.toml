@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "odji-sd-builder"
+version = "0.1.0"
+description = "Goggle- and firmware-agnostic MIT-licensed SD-card OS builder for DJI goggles"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+odji-sd-builder = "odji_sd_builder.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["odji_sd_builder*"]

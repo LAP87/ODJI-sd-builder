@@ -1,0 +1,157 @@
+{
+  "boot_modules": [
+    "icc_chnl",
+    "ask_dsp_pm",
+    "ask_dsp_driver",
+    "vc_encoder_pm_jpeg",
+    "vc_encoder",
+    "codec_pm",
+    "codec_h265e_e3t",
+    "codec_cdma_e3t",
+    "codec_r2t_e3t",
+    "codec_h264e_e3t",
+    "vc_decoder",
+    "snd-soc-simple-card-utils",
+    "snd-soc-simple-card",
+    "designware_i2s",
+    "snd-soc-dji-dummy-codec",
+    "snd-hwdep",
+    "snd-rawmidi",
+    "snd-usbmidi-lib",
+    "cfg80211",
+    "ecc",
+    "ecdh_generic",
+    "bluetooth",
+    "hci_uart",
+    "spi-nrf52810-rx",
+    "spi-slave-nrf52810-rx",
+    "snd-usb-audio"
+  ],
+  "build_incremental": "29024",
+  "device": "e3t_zv300",
+  "device_name": "DJI Goggles N3",
+  "family": "n3",
+  "firmware_version": "01.00.0900",
+  "id": "n3-29024",
+  "kernel_release": "5.4.123-rt59-g9f5c230d0af7-ab29024",
+  "notes": [
+    "boot payload is built from user-supplied stock artifacts; patched kernel and stock system/vendor are never committed here"
+  ],
+  "partitions": [
+    {
+      "fs": "vfat",
+      "index": 1,
+      "label": "N3BOOT",
+      "name": "N3BOOT",
+      "role": "optional host-visible backup/recovery; live boot payload lives in N3ROOT/.n3-boot",
+      "size_mib": 64,
+      "type_guid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+    },
+    {
+      "fs": "ext4",
+      "index": 2,
+      "label": "N3ROOT",
+      "name": "N3ROOT",
+      "role": "ext4 root clone /.n3-android-29024 with system/vendor/init/configs/cali/factory_data/data/cache/blackbox + root aliases",
+      "size_gib": 6,
+      "type_guid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4",
+      "uuid": "6e333032-3429-4e33-9000-000000002902"
+    },
+    {
+      "fs": "exfat",
+      "index": 3,
+      "label": "N3VIDEO",
+      "name": "N3VIDEO",
+      "role": "DVR/media partition; vold emulated target via /dev/block/by-name/media alias",
+      "type_guid": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+    },
+    {
+      "fs": "ext4",
+      "index": 4,
+      "label": "N3VENDOR",
+      "name": "N3VENDOR",
+      "role": "clean stock N3 /vendor clone; mounted ro at /vendor",
+      "size_mib": 512,
+      "type_guid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4",
+      "uuid": "57f8f4bc-abf4-655f-bf67-946fc0f9f25b"
+    }
+  ],
+  "plugin": "n3",
+  "references": [
+    "https://github.com/LAP87/OpenDJI"
+  ],
+  "required_bootargs": [
+    "fc_sn_addr",
+    "production_sn",
+    "board_sn",
+    "chip_sn"
+  ],
+  "schema_version": 1,
+  "service_profile": {
+    "exclude": [
+      "dji_sec"
+    ],
+    "include": [
+      "dji_amt",
+      "dji_upgrade"
+    ],
+    "notes": "dji_amt provides host 0x1c02 SN (requires fc_sn_addr bootarg); dji_upgrade provides host 0x1c05 version; dji_sec reports gls not activated and blocks UI on SD boot"
+  },
+  "source": "ODJI N3 SD-card OS findings (2026-12); no firmware included",
+  "status": "ready",
+  "stock_hashes": {
+    "archive_system_img_sha256": "2e9f75e35be786bf6db6cd7ed6520b8d583d9993e13b388d61807190119a2ecd",
+    "archive_vendor_img_sha256": "b906140b1c2c5ee283f6d3ba0675f6b3ab0c10b594282217eb7b01067ac9eedb",
+    "attempt": "n3sd-proto-0001",
+    "backup_blackbox_img_sha256": "66dde75079069e6533938ce02bf0c538a198a80798ce4e762b10b0016fc45b00",
+    "backup_cache_img_sha256": "96b6b86a1c05900e27f8420e355594daeb8e3963319e44333e7f9cb03f40bea4",
+    "backup_cali_img_sha256": "3a9b880c140a29ddd6d6043a2146cbcf6cd3677727e43cd365845ac022048c3f",
+    "backup_factory_img_sha256": "d323a2ea65dbc2d954d9697cb7f8ae56ca562dcdbecebb12218ff86f20a0c016",
+    "backup_media_img_sha256": "a919aaa9fba9fd8b57a0b2754e45b96205e0eb1c3b224a91592f9b0b3d6fb5ac",
+    "backup_system2_img_sha256": "2e9f75e35be786bf6db6cd7ed6520b8d583d9993e13b388d61807190119a2ecd",
+    "backup_userdata_img_sha256": "7ebb2987f83980fa780e5e576768227d745dbae3469532e0f3df77cf0ff026b8",
+    "backup_vendor2_stock_sha256": "b906140b1c2c5ee283f6d3ba0675f6b3ab0c10b594282217eb7b01067ac9eedb",
+    "build_incremental": "29024",
+    "device": "e3t_zv300",
+    "example_root_uuid": "6e333032-3429-4e33-9000-000000002902",
+    "firmware_version": "01.00.0900",
+    "fixture_id": "n3-sd-proof-29024-v1",
+    "fixture_marker_name": "n3-sd-proof",
+    "init_offset": 14876672,
+    "init_phys_start": 15400960,
+    "init_size": 589824,
+    "init_text_sha256": "6ac4b348f624a5e8d9a5e90046d192590c0fbcb94ba5e1d67a8884a9f2da1e4e",
+    "init_text_size": 223808,
+    "kallsyms_relative_base_at": 11799040,
+    "kallsyms_symbol_count": 85855,
+    "kernel_image_size": 29839360,
+    "kernel_phys_start": 524288,
+    "kernel_release": "5.4.123-rt59-g9f5c230d0af7-ab29024",
+    "kexec_load_window": {
+      "end_inclusive": "0x1dffffff",
+      "start": "0x5000000"
+    },
+    "platform": "n3",
+    "stock_dji_json_sha256": "8f284849c7f7f1a3024fa4457c57d5c86c700d409516835c30d66b3aa86a5692",
+    "stock_fdt_nodes": 1151,
+    "stock_fdt_normalized_sha256": "8137703042079e0bb8c2a0ca9f960a8ebe724eaa4fda33f152c837d18b1156c4",
+    "stock_fstab_e3t_sha256": "8b16b7faa46963f6c7d86a283b79f132c6c894fe8a4bfc4b67a43ad1da95e6e2",
+    "stock_gps_default_so_sha256": "aa6ba6770fe06478e1df4bbbcc6d22957529ed4d6f745b2986047f42204f1eb1",
+    "stock_init_devtmpfs_rc_sha256": "440ada40e1fdd6385601b533f755790e0845ca49289cb6b459c787d78d0a0b42",
+    "stock_init_environ_rc_sha256": "3ea9d09508e10ae4b0172302d4ad4554c786cc6ee7351f4c06fa2db73a80c7c7",
+    "stock_init_mount_rc_sha256": "4b5346a79275137284d74718a9131e780c0d5dc04e17e8b096eeeb08fd6a1c4e",
+    "stock_init_rc_sha256": "7d5271d58ff48f75c07e4627c2eb40fa7226c00371c7c25052f5c8c647752a0e",
+    "stock_init_sha256": "1b34d3d46158a27e92450e15e9c1f1ef4d9cf04df6f02d244a478b78788e2668",
+    "stock_logo_sha256": "f97c84296cbff116ffea5ce8235460f4f44be7a20b58e68ed34f2a1dd37f06d6",
+    "stock_media_storage_conf_sha256": "4c43620bcf1b32832ce7c59a4eaa2e914e6e073c8e9edb14d7e9935460e9d709",
+    "stock_product_config_sha256": "ec8321c63ada536c7dcd1ee574be31bcb04c3062a21cfc11680b926f6d30f6e5",
+    "stock_spi_slave_mic_ko_sha256": "00bfc2e63634776d10bf40b7a8804168ec6f838d5f9ec0a0612caa3771c6b569",
+    "stock_system_uuid": "09dea9c0-056b-5f8c-a394-5cac38fdfaa4",
+    "stock_vendor_build_prop_sha256": "0a3d7e1ae5ca2df1a4eb6ad26640a0555519ce607c6e871bb08e13c5a9363288",
+    "stock_vendor_default_prop_sha256": "fd8116d7cc98266f73ae2e769c375585d53356d6adc3fc894b1f0d402d463619",
+    "stock_vendor_uuid": "57f8f4bc-abf4-655f-bf67-946fc0f9f25b",
+    "subtree_name": ".n3-android-29024",
+    "subtree_path": "/.n3-android-29024",
+    "system_map_sha256": "adfbb5e1dc8c14811e173497d509df00925da861b902110762d5c82dca747fbe"
+  }
+}
