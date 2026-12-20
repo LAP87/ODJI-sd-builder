@@ -25,7 +25,9 @@ endorsed by, or supported by DJI. Use on your own hardware at your own risk.
     [earlynerd/second-sight](https://github.com/earlynerd/second-sight) work
     and build pins.
   - `n3` — Goggles N3, based on ODJI's N3 SD-card OS findings.
-  - `g2` — Goggles 2, planned; to be implemented from our own observations.
+  - `g2` — Goggles 2, partial scaffold from our own observations; stock
+    validation works, build refuses until the production kernel/FDT pins are
+    derived on hardware.
 - **Profiles (`profiles/*.json`)** — declarative, fail-closed per-firmware
   build pins: identity, kernel release, stock file hashes, partition/layout
   and device quirks. A profile is only usable when every required pin is
@@ -41,22 +43,38 @@ because we do not currently have hardware access to derive and validate them.
 | `g3-35808` | Goggles 3 (`e3t_zv902`) | `01.00.1500` | `35808` | Ready (reference: second-sight MIT) |
 | `g3-38460` | Goggles 3 (`e3t_zv902`) | `01.00.1600` | `38460` | Ready (reference: second-sight MIT) |
 | `n3-29024` | Goggles N3 (`e3t_zv300`) | `01.00.0900` | `29024` | Ready (ODJI findings) |
-| `g2-*` | Goggles 2 | — | — | Planned; profile/plugin to be derived from own hardware |
+| `g2-19109` | Goggles 2 (`e3t_zv900`) | `01.12.0000` | `19109` | Partial scaffold; stock validation only, build refused |
 
 See [`profiles/README.md`](profiles/README.md) for the schema and contribution
 rules.
 
-## Quick start (scaffold)
+## Quick start
+
+Requires Python 3.12+ (`pip install -e .` or run from the checkout). Building a
+payload also needs the stock artifacts for that profile and a Zig 0.15.2+
+compiler; no firmware is distributed here.
 
 ```sh
 python3 -m odji_sd_builder.cli list-profiles
+python3 -m odji_sd_builder.cli list-plugins
 python3 -m odji_sd_builder.cli show-profile n3-29024
 python3 -m odji_sd_builder.cli validate-profile profiles/g3-35808.json
+python3 -m odji_sd_builder.cli validate-stock --profile n3-29024 --stock <stock-dir>
+python3 -m odji_sd_builder.cli plan --profile n3-29024 --stock <stock-dir> --out <out-dir>
+python3 -m odji_sd_builder.cli build --profile n3-29024 --stock <stock-dir> --out <out-dir> --zig <zig>
 ```
 
-The generic build engine and plugin ports are being brought over from the
-proven N3/G3 prototypes. Until they land, this repository provides the shared
-profile format, plugin boundaries, attribution and validation CLI.
+The CLI is the primary interface. Output is human-readable by default and
+machine-readable with `--json`.
+
+## Platform support
+
+The core and plugins are pure Python (plus host-side Zig cross-compilation of
+the target payload). Linux is the currently validated build/device host. macOS
+and Windows are intended to be first-class build hosts; platform-specific
+device probing and SD-card writing are being isolated behind adapters. Android
+(Termux) is best-effort/companion only, not a primary build host. See
+[`docs/PLATFORM.md`](docs/PLATFORM.md).
 
 ## Attribution
 

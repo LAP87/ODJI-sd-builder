@@ -11,9 +11,11 @@ they never contain firmware files, binaries, serial numbers or keys.
 | `g3-35808.json` | G3 | `e3t_zv902` | `01.00.1500` | `35808` | Ready (second-sight MIT reference) |
 | `g3-38460.json` | G3 | `e3t_zv902` | `01.00.1600` | `38460` | Ready (second-sight MIT reference) |
 | `n3-29024.json` | N3 | `e3t_zv300` | `01.00.0900` | `29024` | Ready (ODJI N3 findings) |
+| `g2-19109.json` | G2 | `e3t_zv900` | `01.12.0000` | `19109` | Partial scaffold (stock validation only; kernel/FDT pins missing) |
 
-G2 is planned and needs its own plugin/profile derived from our own hardware
-observations. G3 build `32055` has partial findings in OpenDJI
+G2 has its own plugin/profile derived from our own hardware observations; the
+current bench build `10.00.81.84` / `19109` validates stock files but refuses
+to build until the production kernel/FDT pins are derived. G3 build `32055` has partial findings in OpenDJI
 (`docs/g3-build-support-requirements.md`) but is not a complete ready profile
 yet. Integra, Goggles V2 and first-generation Goggles are not started because
 we do not currently have hardware access for validation.

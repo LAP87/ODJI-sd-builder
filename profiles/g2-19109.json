@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "id": "g2-19109",
+  "family": "g2",
+  "plugin": "g2",
+  "device": "e3t_zv900",
+  "device_name": "DJI Goggles 2",
+  "firmware_version": "01.12.0000",
+  "build_incremental": "19109",
+  "module_build": "10.00.81.84",
+  "kernel_release": "4.9.130-rt125-gcc9451ce",
+  "status": "partial",
+  "source": "OpenDJI G2 observations + tinkerglass g2-support notes (2026-12); no firmware included",
+  "references": [
+    "https://github.com/LAP87/OpenDJI",
+    "OpenDJI findings/root-and-security/zv900-goggles2-recon.md",
+    "OpenDJI findings/firmware/zv900-firmware-matrix.md",
+    "OpenDJI findings/mods-and-ui/g2-display-and-liveview.md"
+  ],
+  "notes": [
+    "Bench-only profile for the Goggles 2 (e3t_zv900, Android 9/API 28, 10.00.81.84 / incremental 19109).",
+    "Partial scaffold: stock identity and known files are verified fail-closed, but the production kernel image, main FDT and G2-specific boot transforms are not yet derived; build is refused.",
+    "The only known pulled tree is 10.00.81.84; other G2 builds fail closed until their own pins exist.",
+    "G2 has no recovery partition; never write stock eMMC partitions, env, boot0/boot1 or media while developing SD support."
+  ],
+  "identity_properties": [
+    {
+      "path": "system/build.prop",
+      "key": "ro.product.device",
+      "value": "e3t_zv900"
+    },
+    {
+      "path": "system/build.prop",
+      "key": "ro.build.version.incremental",
+      "value": "19109"
+    },
+    {
+      "path": "vendor/default.prop",
+      "key": "ro.dji.build.version",
+      "value": "10.00.81.84"
+    }
+  ],
+  "stock_files": {
+    "system/build.prop": "218179c2db71ce6bf0bc00a994efc3f1506a0f0f17b2cffd4944c31e7aca986c",
+    "system/etc/dji.json": "ef9344d69b425727ef95817f23b784e8b5ee7e6000189dabd4cea446c1391c31",
+    "system/etc/media_storage_conf.json": "3ab66119c070fadbbfd2470b177de1b54530c31009a0a3ae93bf8673fd71d4f3",
+    "system/etc/init/init.e3t.rc": "8b82c7a77c041364b850d10c1a084baad7fc839d58c4b57ea2367d7bb92fd18b",
+    "system/etc/init/init.e3t.usb.rc": "ea597d1648088437392630e0d881b0bfcfa06c92bd703a42f6a25512d7f0e857",
+    "system/bin/start_dji_system.sh": "e5d182b1c0b98bcfec25dd3a61e1acdb28a7dcac6bdfb2976459d653c5bbb8e4",
+    "system/bin/start_upgrade_test.sh": "fb16646b6872fb743d149572093276f47800693e2b74ed3a16db180d430f0704",
+    "system/bin/upgrade_test": "3ccee4aa3fbd18bc5ba4959fc46155b1ccc3107fe748e4b29e5ac925db0a0acc",
+    "system/bin/Image_k2": "da98dc1fb9605182d5c32236f40fd42ae3385698e1c3f389c13624a054060f22",
+    "system/bin/e3t-zv900-k2.dtb": "b401a0586366d0ce2d48017fb8478edd3c01ac8eb95b46851bc603966c22f28c",
+    "system/bin/kexec": "fd86b12accac517a2e016d03e4d091f1f1c3f369f90461c01b35c46065ab8aff",
+    "vendor/build.prop": "5ee4c0881bcd450765dddccd2b864392962381f9aaebe6076cf2e7569f258de0",
+    "vendor/default.prop": "743cac6b567254bb3f4fa276ff97932b03a7be1d51961a9921c6887a29abde36",
+    "vendor/etc/fstab.e3t": "5cf6c6fd70381e843a78ae39ef564c3f504305fe0cb1734d9299127ad44c5bd0"
+  },
+  "stock_hashes": {
+    "archive_system_build_prop_sha256": "218179c2db71ce6bf0bc00a994efc3f1506a0f0f17b2cffd4944c31e7aca986c",
+    "archive_vendor_build_prop_sha256": "5ee4c0881bcd450765dddccd2b864392962381f9aaebe6076cf2e7569f258de0",
+    "archive_vendor_default_prop_sha256": "743cac6b567254bb3f4fa276ff97932b03a7be1d51961a9921c6887a29abde36",
+    "archive_vendor_fstab_sha256": "5cf6c6fd70381e843a78ae39ef564c3f504305fe0cb1734d9299127ad44c5bd0",
+    "build_incremental": "19109",
+    "crash_dtb_sha256": "b401a0586366d0ce2d48017fb8478edd3c01ac8eb95b46851bc603966c22f28c",
+    "crash_kernel_sha256": "da98dc1fb9605182d5c32236f40fd42ae3385698e1c3f389c13624a054060f22",
+    "device": "e3t_zv900",
+    "dji_json_sha256": "ef9344d69b425727ef95817f23b784e8b5ee7e6000189dabd4cea446c1391c31",
+    "firmware_version": "01.12.0000",
+    "kexec_sha256": "fd86b12accac517a2e016d03e4d091f1f1c3f369f90461c01b35c46065ab8aff",
+    "media_storage_conf_sha256": "3ab66119c070fadbbfd2470b177de1b54530c31009a0a3ae93bf8673fd71d4f3",
+    "module_build": "10.00.81.84",
+    "selinux_enforcing_phys": "0x12c85b4",
+    "start_dji_system_sha256": "e5d182b1c0b98bcfec25dd3a61e1acdb28a7dcac6bdfb2976459d653c5bbb8e4",
+    "start_upgrade_test_sha256": "fb16646b6872fb743d149572093276f47800693e2b74ed3a16db180d430f0704",
+    "system_uuid_slot1": "b3bb6f61-1375-5d81-96a9-52cb109a5a67",
+    "system_uuid_slot2": "42a52ce2-9284-5dee-9157-29f28d0c2b63",
+    "upgrade_test_sha256": "3ccee4aa3fbd18bc5ba4959fc46155b1ccc3107fe748e4b29e5ac925db0a0acc",
+    "vendor_uuid": "57f8f4bc-abf4-655f-bf67-946fc0f9f25b"
+  },
+  "quirks": {
+    "android_sdk": 28,
+    "audio": "WAV via system audio service",
+    "boot_hook": "/cache/upgrade_test saved command; no bootmode node or rc hook",
+    "display": {
+      "format_argb8_i32": 20014,
+      "format_argb8_i32_tile16x04": 30021,
+      "graphics_plane": "GRAP0",
+      "height": 1080,
+      "video_plane": "VIDEO0",
+      "width": 1920
+    },
+    "input": {
+      "back_key": "KEY_PROG3",
+      "back_key_code": 202,
+      "key_device": "gpio_keys event0",
+      "touchpad_device": "cyttsp5_mt event7"
+    },
+    "media": {
+      "internal_volume": "emulated",
+      "internal_label": "InternalStorage",
+      "internal_partition": "media",
+      "sd_volume": "sdcard0",
+      "sd_label": "SD_Card"
+    },
+    "radio": "Pigeon",
+    "recovery_partition": false,
+    "selinux": "single 32-bit selinux_enforcing word at 0x12c85b4 for 10.00.81.84"
+  },
+  "blockers": [
+    "production G2 kernel image and symbols (normal partition is sealed)",
+    "live main FDT normalized hash and G2 FDT transform rules",
+    "G2 root/initramfs service and module selection derived on hardware",
+    "native G2 kexec load-only probe and SD boot hardware validation",
+    "media mapping for both SD_Card/sdcard0 and InternalStorage/emulated volumes"
+  ]
+}
