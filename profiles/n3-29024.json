@@ -4,12 +4,12 @@
     "ask_dsp_pm",
     "ask_dsp_driver",
     "vc_encoder_pm_jpeg",
-    "vc_encoder",
     "codec_pm",
     "codec_h265e_e3t",
     "codec_cdma_e3t",
     "codec_r2t_e3t",
     "codec_h264e_e3t",
+    "vc_encoder",
     "vc_decoder",
     "snd-soc-simple-card-utils",
     "snd-soc-simple-card",
@@ -35,7 +35,8 @@
   "id": "n3-29024",
   "kernel_release": "5.4.123-rt59-g9f5c230d0af7-ab29024",
   "notes": [
-    "boot payload is built from user-supplied stock artifacts; patched kernel and stock system/vendor are never committed here"
+    "boot payload is built from user-supplied stock artifacts; patched kernel and stock system/vendor are never committed here",
+    "boot_modules order matches stock product_config.sh: codec_pm and codec_* load before vc_encoder so /dev/hx280 (JPEG thumbnail encoder) exists for DVR finalization"
   ],
   "partitions": [
     {

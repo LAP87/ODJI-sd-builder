@@ -35,6 +35,10 @@ class N3ProfileTests(unittest.TestCase):
         self.assertEqual(bp.symbol_aliases["first.42898"], "first.42905")
         self.assertEqual(N3_SYMBOL_ALIASES["gls_panel_driver"], "boe_rs035_driver")
         self.assertEqual(len(profile.data["boot_modules"]), 26)
+        modules = profile.data["boot_modules"]
+        # vc_encoder needs codec_pm's symbols; otherwise /dev/hx280 is missing and
+        # the stock DVR discards every clip because its thumbnail cannot be encoded.
+        self.assertLess(modules.index("codec_pm"), modules.index("vc_encoder"))
 
     def test_profile_layout_mismatch_fails_closed(self) -> None:
         import tempfile
