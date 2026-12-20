@@ -55,6 +55,7 @@ payload also needs the stock artifacts for that profile and a Zig 0.15.2+
 compiler; no firmware is distributed here.
 
 ```sh
+python3 -m odji_sd_builder.cli doctor
 python3 -m odji_sd_builder.cli list-profiles
 python3 -m odji_sd_builder.cli list-plugins
 python3 -m odji_sd_builder.cli show-profile n3-29024

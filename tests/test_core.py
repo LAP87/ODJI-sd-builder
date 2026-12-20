@@ -93,6 +93,16 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(plugins["n3"]["status"], "ready")
         self.assertEqual(plugins["n3"]["api_version"], 1)
 
+    def test_cli_doctor_json(self) -> None:
+        rc, out, _ = run_cli("doctor", "--json")
+        self.assertEqual(rc, 0)
+        report = json.loads(out)
+        self.assertIn("host", report)
+        self.assertIn("tools", report)
+        self.assertFalse(report["device_access"])
+        self.assertTrue(any(p["id"] == "g2-19109" for p in report["profiles"]))
+        self.assertTrue(any(p["name"] == "g2" for p in report["plugins"]))
+
     def test_cli_validate_stock_missing_dir_fails_closed(self) -> None:
         rc, _, err = run_cli(
             "validate-stock", "--profile", "n3-29024", "--stock", "/nonexistent/stock/dir"

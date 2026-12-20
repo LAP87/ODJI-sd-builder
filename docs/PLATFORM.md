@@ -26,7 +26,8 @@ USB/ADB device operations.
 - Keep device probing (`adb`, USB sysfs/PowerShell/CoreFoundation) behind
   `DeviceProbe`/platform adapters; build and unit tests must not require them.
 - Keep external tools (`zig`, ext4 tools, `adb`, `pyusb`) discoverable through
-  a capability check (`doctor` planned) and allow explicit paths/overrides.
+  a capability check (`odji-sd-builder doctor`) and allow explicit
+  paths/overrides.
 - `build` must not require root or write to a physical device. Writing an image
   to an SD card is a separate, explicit operation.
 - Do not bundle proprietary firmware or GPL host binaries in this repository.

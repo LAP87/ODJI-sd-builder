@@ -104,6 +104,31 @@ def cmd_list_plugins(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from .core.platform import doctor_report
+
+    report = doctor_report(
+        Path(args.profiles_dir or profiles_dir()),
+        options={"zig": args.zig, "adb": args.adb},
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True, default=str))
+    else:
+        host = report["host"]
+        print(f"host: {host['os']} {host['release']} ({host['machine']}), tier {host['support_tier']}")
+        print(f"python: {host['python']} ({host['python_executable']})")
+        tools = report["tools"]
+        for name in ("zig", "adb", "mkfs_ext4", "debugfs", "tune2fs"):
+            print(f"tool {name:10} {tools.get(name) or 'missing'}")
+        for name, ok in (("pyelftools", tools["pyelftools"]), ("pyusb", tools["pyusb"])):
+            print(f"module {name:8} {'present' if ok else 'missing'}")
+        for p in report["profiles"]:
+            print(f"profile {p['id']:18} {p['family']:4} [{p['status']}]")
+        for warning in report["warnings"]:
+            print(f"warning: {warning}")
+    return 0
+
+
 def cmd_validate_stock(args: argparse.Namespace) -> int:
     profile = _selected_profile(args)
     plugin = load_plugin(profile.plugin)
@@ -221,6 +246,13 @@ def main(argv: list[str] | None = None) -> int:
     lpl = sub.add_parser("list-plugins", help="list plugin metadata")
     lpl.add_argument("--json", action="store_true")
     lpl.set_defaults(fn=cmd_list_plugins)
+
+    doc = sub.add_parser("doctor", help="report host platform, tools, plugins and profiles (no device access)")
+    doc.add_argument("--profiles-dir", type=Path)
+    doc.add_argument("--zig", help="explicit path to Zig (or use $ZIG/PATH)")
+    doc.add_argument("--adb", help="explicit path to adb (or use $ADB/PATH)")
+    doc.add_argument("--json", action="store_true")
+    doc.set_defaults(fn=cmd_doctor)
 
     vs = sub.add_parser("validate-stock", help="verify user-supplied stock artifacts against a profile")
     _add_profile_arg(vs)
