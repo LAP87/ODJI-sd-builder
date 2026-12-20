@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ...core.artifacts import sha256_file
+from ...core.overlay import OverlayError, validate_custom_os_profile
 from ...core.plugin_api import StockValidationError
 from ...profile import Profile
 
@@ -32,6 +33,12 @@ def validate_g2_stock(profile: Profile, stock_dir: Path) -> dict[str, Any]:
     root = Path(stock_dir).expanduser().resolve()
     if not root.is_dir():
         raise StockValidationError(f"stock directory not found: {root}")
+
+    if profile.data.get("custom_os") is not None:
+        try:
+            validate_custom_os_profile(profile.data["custom_os"])
+        except OverlayError as exc:
+            raise StockValidationError(str(exc)) from exc
 
     pins = profile.data.get("stock_files")
     if not isinstance(pins, dict) or not pins:
@@ -72,8 +79,11 @@ def validate_g2_stock(profile: Profile, stock_dir: Path) -> dict[str, Any]:
         "plugin": "g2",
         "status": profile.status,
         "stock_dir": str(root),
+        "custom_os_configured": bool(profile.data.get("custom_os") is not None),
         "files_verified": len(verified),
         "identity": identities,
+        "boot_modules": list(profile.data.get("boot_modules", [])),
+        "kernel_image_size": profile.stock_hashes.get("kernel_image_size"),
         "build_incremental": profile.build_incremental,
         "module_build": profile.data.get("module_build"),
         "kernel_release": profile.kernel_release,

@@ -31,6 +31,9 @@ class G2Plugin:
             "plugin": self.name,
             "status": profile.status,
             "ready": False,
+            "custom_os_configured": report["custom_os_configured"],
+            "boot_modules": report["boot_modules"],
+            "kernel_image_size": report["kernel_image_size"],
             "stock_validation": report,
             "blockers": list(profile.data.get("blockers", [])),
         }

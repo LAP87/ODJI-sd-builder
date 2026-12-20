@@ -7,6 +7,108 @@
   "device_name": "DJI Goggles 2",
   "firmware_version": "01.12.0000",
   "build_incremental": "19109",
+  "boot_modules": [
+    "icc_chnl",
+    "vc_encoder_pm_jpeg",
+    "dji_codec_pm",
+    "dji_hevc_enc",
+    "cmd_dma_encoder",
+    "r2t_encoder",
+    "h264_encoder",
+    "vc_encoder",
+    "vc_decoder",
+    "dji_gdc2",
+    "cam_vreg",
+    "dji_mctf2",
+    "snd-soc-simple-card-utils",
+    "snd-soc-simple-card",
+    "snd-soc-aw87519",
+    "snd-soc-nau8821",
+    "snd-soc-dji-dummy-codec",
+    "designware_i2s",
+    "bluetooth",
+    "hci_uart",
+    "cfg80211",
+    "mac80211",
+    "cyttsp5",
+    "cyttsp5_i2c",
+    "cyttsp5_loader",
+    "ask_dsp_pm",
+    "ask_dsp_driver",
+    "bcmdhd"
+  ],
+  "custom_os": {
+    "allowed_roots": [
+      "/vendor",
+      "/data"
+    ],
+    "boot": {
+      "carrier": "/system/bin/dji_glasses",
+      "handoff_trigger": "sd_os_handoff",
+      "preload": "/vendor/g2_custom_os.so",
+      "script": "/data/g2/custom_os_handoff.sh",
+      "service": "g2_custom_os"
+    },
+    "data": {
+      "allow_dirs": true,
+      "allowed_modes": [
+        "0600",
+        "0640",
+        "0644",
+        "0755",
+        "0771"
+      ],
+      "default_label": "u:object_r:system_data_file:s0",
+      "default_mode": "0771",
+      "dir": "/data",
+      "dir_modes": [
+        "0700",
+        "0750",
+        "0755",
+        "0770",
+        "0771"
+      ],
+      "shell_tmp_label": "u:object_r:shell_data_file:s0",
+      "shell_tmp_prefix": "/data/local/tmp"
+    },
+    "notes": [
+      "G2VENDOR is mounted read-only at /vendor; overlays may add only flat /vendor/<name> files. Stock build.prop, default.prop and lib64/libpwirispq.so are hash-preserved and forbidden as overlay targets (G2 does not ship gps.default.so).",
+      "The /data overlay root maps to the SD root data tree (system_data_file, shell_data_file under /data/local/tmp).",
+      "Generic custom-OS handoff hook defaults are reserved for future G2 SD-OS builds; this profile remains partial and refuses to build."
+    ],
+    "schema_version": 1,
+    "supported_kinds": [
+      "flat-v1",
+      "script"
+    ],
+    "vendor": {
+      "allow_dirs": false,
+      "allowed_modes": [
+        "0644",
+        "0755"
+      ],
+      "dir": "/vendor",
+      "flat_only": true,
+      "forbidden_dests": [
+        "/vendor/default.prop"
+      ],
+      "label": "u:object_r:vendor_file:s0",
+      "preserve_files_sha256": {
+        "build.prop": "5ee4c0881bcd450765dddccd2b864392962381f9aaebe6076cf2e7569f258de0",
+        "default.prop": "743cac6b567254bb3f4fa276ff97932b03a7be1d51961a9921c6887a29abde36",
+        "lib64/libpwirispq.so": "bd39ffb1620681e99746a11c041616392d024ec62a9923ec10c5360e611936c2"
+      }
+    }
+  },
+  "dt_nodes": {
+    "emmc": "/soc/ahb@f0000000/dwmmc0@f9300000",
+    "mctf2": "/soc/mctf2@f3800000",
+    "pstore": "/reserved-memory/pstore@3b900000",
+    "ramoops": "/ramoops",
+    "sd": "/soc/ahb@f0000000/dwsd0@f9304000",
+    "sd_disabled": "/soc/ahb@f0000000/dwsd1@f9308000",
+    "sdio": "/soc/ahb@f0000000/dwsdio@f9308000"
+  },
   "module_build": "10.00.81.84",
   "kernel_release": "4.9.130-rt125-gcc9451ce",
   "status": "partial",
@@ -19,7 +121,7 @@
   ],
   "notes": [
     "Bench-only profile for the Goggles 2 (e3t_zv900, Android 9/API 28, 10.00.81.84 / incremental 19109).",
-    "Partial scaffold: stock identity and known files are verified fail-closed, but the production kernel image, main FDT and G2-specific boot transforms are not yet derived; build is refused.",
+    "Partial scaffold: stock identity, live Linux 4.9.130 kernel/kallsyms layout, main FDT normalized hash and rootfs hashes are verified fail-closed, but early .init capture, G2 4.9 cold-state/boot transforms and SD boot hardware validation are still pending; build is refused.",
     "The only known pulled tree is 10.00.81.84; other G2 builds fail closed until their own pins exist.",
     "G2 has no recovery partition; never write stock eMMC partitions, env, boot0/boot1 or media while developing SD support."
   ],
@@ -67,17 +169,53 @@
     "device": "e3t_zv900",
     "dji_json_sha256": "ef9344d69b425727ef95817f23b784e8b5ee7e6000189dabd4cea446c1391c31",
     "firmware_version": "01.12.0000",
+    "init_offset": 13500416,
+    "init_phys_start": 14024704,
+    "init_size": 1310720,
+    "init_text_size": 285284,
+    "kallsyms_format": "linux-4.9-base-relative-align256-u64markers",
+    "kallsyms_markers_at": 10971648,
+    "kallsyms_names_at": 10012928,
+    "kallsyms_num_syms_at": 10012672,
+    "kallsyms_offsets_at": 9697024,
+    "kallsyms_relative_base": "0xffffff8008080000",
+    "kallsyms_relative_base_at": 10012416,
+    "kallsyms_symbol_count": 78788,
+    "kallsyms_token_index_at": 10975232,
+    "kallsyms_token_table_at": 10974208,
+    "kernel_image_size": 20160512,
+    "kernel_phys_start": 524288,
     "kexec_sha256": "fd86b12accac517a2e016d03e4d091f1f1c3f369f90461c01b35c46065ab8aff",
     "media_storage_conf_sha256": "3ab66119c070fadbbfd2470b177de1b54530c31009a0a3ae93bf8673fd71d4f3",
     "module_build": "10.00.81.84",
     "selinux_enforcing_phys": "0x12c85b4",
     "start_dji_system_sha256": "e5d182b1c0b98bcfec25dd3a61e1acdb28a7dcac6bdfb2976459d653c5bbb8e4",
     "start_upgrade_test_sha256": "fb16646b6872fb743d149572093276f47800693e2b74ed3a16db180d430f0704",
+    "stock_fdt_nodes": 935,
+    "stock_fdt_normalized_sha256": "cbb27fb9ef3e792959cf0024d5286b1c8ee6aeb19b4374b4523bf8170a90b6df",
+    "stock_file_fstab_a_sha256": "f6ab04100f97d78d63343d76addf4d9be3224ed7b443f393b7ac029bc0614c19",
+    "stock_file_fstab_b_sha256": "456b74cca17809860eaf2f638d2b3b1547b73c66770121bf5e1e0855ddf3a075",
+    "stock_init_devtmpfs_rc_sha256": "02c95cd18d939976feb030c54bacfd1ea3f75b0c48960719544df27fa43092d3",
+    "stock_init_environ_rc_sha256": "3ea9d09508e10ae4b0172302d4ad4554c786cc6ee7351f4c06fa2db73a80c7c7",
+    "stock_init_part_sha256": "6b33300b004f3d123ff21f1b06e7f909b728f12577f4589e7f52040d7364e197",
+    "stock_init_rc_sha256": "eac4c633b93b2b609288eacfd46d0c8ee292621767474ab3ca4ce1fc07eb79ce",
+    "stock_init_sha256": "449f1426f4ca986e041e4193604e9ecdae047f7cc6186bc24b8b91601b65635a",
+    "stock_plat_file_contexts_sha256": "88e8b4bf854406de5a5464ea37f0996487ae60e7e12ae1302fc9119e9b46456c",
+    "stock_vendor_etc_file_contexts_sha256": "4d595b251cbf2905a228fed1bdefef80f04396a37787a6eac40136ddaf2acdea",
+    "stock_vendor_file_contexts_sha256": "92539359eb2ac7f1e2ecd3a37b520bdcc388140986a055b27d352f46f7857fdb",
+    "stock_vendor_libpwirispq_so_sha256": "bd39ffb1620681e99746a11c041616392d024ec62a9923ec10c5360e611936c2",
+    "system_map_sha256": "de19b1d301f245ab02bc48d2ab8390a8366362b00b900175cd2ebc41b8085f82",
     "system_uuid_slot1": "b3bb6f61-1375-5d81-96a9-52cb109a5a67",
     "system_uuid_slot2": "42a52ce2-9284-5dee-9157-29f28d0c2b63",
     "upgrade_test_sha256": "3ccee4aa3fbd18bc5ba4959fc46155b1ccc3107fe748e4b29e5ac925db0a0acc",
     "vendor_uuid": "57f8f4bc-abf4-655f-bf67-946fc0f9f25b"
   },
+  "required_bootargs": [
+    "fc_sn_addr",
+    "production_sn",
+    "board_sn",
+    "chip_sn"
+  ],
   "quirks": {
     "android_sdk": 28,
     "audio": "WAV via system audio service",
@@ -108,9 +246,8 @@
     "selinux": "single 32-bit selinux_enforcing word at 0x12c85b4 for 10.00.81.84"
   },
   "blockers": [
-    "production G2 kernel image and symbols (normal partition is sealed)",
-    "live main FDT normalized hash and G2 FDT transform rules",
-    "G2 root/initramfs service and module selection derived on hardware",
+    "early pre-free_initmem .init capture (live warm-kernel .init pages are reused post-boot)",
+    "Linux 4.9.130 G2 cold-state rules, FDT transform builder and initramfs/service generator",
     "native G2 kexec load-only probe and SD boot hardware validation",
     "media mapping for both SD_Card/sdcard0 and InternalStorage/emulated volumes"
   ]
