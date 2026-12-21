@@ -328,6 +328,10 @@ any local bundle.
     `/data/n3/custom_os.selection` and, for a custom entry, reboots. A missing
     symbol, unsupported build or failed page permission leaves the stock UI
     untouched. `/data/n3/odji_menu.off` disables it for a session.
+    The same preload also interposes the N3 PWM buzzer entry points
+    (`buzzer_play`/`stop`, `gs_buzzer_*`): touching `/data/n3/beeps.off`
+    mutes every PWM tone immediately (checked per call, no restart); without
+    the file calls are forwarded to the stock implementation unchanged.
   - `odji_menu/custom_os_handoff.sh` → `/data/n3/custom_os_handoff.sh`: generic
     boot dispatcher. Entries are regular non-symlink scripts under
     `/data/n3/os.d/<id>.sh` (`id` is `[A-Za-z0-9._-]+`, max 40 chars, not
@@ -355,10 +359,13 @@ any local bundle.
     names and whose bodies call that OS's own start command; the optional
     `# name:` line sets the menu label. Up to 8 entries are listed. The menu
     rescans `/data/n3/os.d` and the selection on every menu reload.
-  - Host-tested only: the preload shape follows the documented OpenDJI N3
-    menu-inject slots and has a host C test, shell tests cover handoff/select;
-    on-device menu rendering, selection/reboot and handoff dispatch are not yet
-    validated on hardware.
+  - Host tests cover the preload wrapper/parser and the handoff/select scripts.
+    On N3 0900 (2026-12-21) the deployed preload loaded into stock
+    `dji_glasses` via `sdsvc.x`, patched the stock main/More menus, discovered
+    the `/data/n3/os.d` entries and prepared the ODJI rows; selecting the
+    Stock row wrote `/data/n3/custom_os.selection` without rebooting. Visual
+    menu confirmation and booting a custom entry from the menu remain to be
+    exercised.
 
 ### N3 early-init and slot-fallback notes
 

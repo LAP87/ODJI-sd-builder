@@ -42,6 +42,7 @@
 #define OS_DIR DATA_DIR "/os.d"
 #define LOG_PATH DATA_DIR "/odji_menu.log"
 #define OFF_PATH DATA_DIR "/odji_menu.off"
+#define BEEPS_OFF_PATH DATA_DIR "/beeps.off"
 #define BUILD_PROP "/system/build.prop"
 #define COMM_PATH "/proc/self/comm"
 #define ENVIRON_PATH "/proc/self/environ"
@@ -71,7 +72,8 @@
 #define O_TRUNC 01000L
 #define O_APPEND 02000L
 #define O_CLOEXEC 02000000L
-#define O_DIRECTORY 0200000L
+/* AArch64 kernel/ABI values (musl bits/fcntl.h), not the x86 asm-generic ones. */
+#define O_DIRECTORY 040000L
 #define O_NOFOLLOW 0100000L
 #define PROT_READ 1
 #define PROT_WRITE 2
@@ -81,6 +83,7 @@
 #define RTLD_NOW 2
 #define RTLD_NOLOAD 4
 #define RTLD_DEFAULT_HANDLE ((void *)0)
+#define RTLD_NEXT_HANDLE ((void *)-1L)
 
 #define NR_openat 56L
 #define NR_close 57L
@@ -320,6 +323,31 @@ static void log_line(const char *msg)
     sys_close(fd);
 }
 
+static void log_value(const char *prefix, int value)
+{
+    char buf[64];
+    char digits[16];
+    int i = 0, d = 0;
+    while (prefix[i] && i < 48) {
+        buf[i] = prefix[i];
+        i++;
+    }
+    if (value < 0 && i < 63) {
+        buf[i++] = '-';
+        value = -value;
+    }
+    if (value == 0)
+        digits[d++] = '0';
+    while (value > 0 && d < 15) {
+        digits[d++] = (char)('0' + value % 10);
+        value /= 10;
+    }
+    while (d > 0 && i < 63)
+        buf[i++] = digits[--d];
+    buf[i] = '\0';
+    log_line(buf);
+}
+
 static long read_file(const char *path, char *buf, long cap)
 {
     long fd, n = 0;
@@ -346,6 +374,102 @@ static int file_exists(const char *path)
         return 0;
     sys_close(fd);
     return 1;
+}
+
+/* ---- optional PWM buzzer mute (touch /data/n3/beeps.off) ---------------- */
+
+typedef int (*buzzer_play_fn)(unsigned, const char *, int, unsigned);
+typedef int (*buzzer_stop_fn)(void);
+typedef long (*buzzer_sink_fn)(void *, unsigned long, unsigned long, unsigned long);
+
+static buzzer_play_fn g_real_buzzer_play;
+static buzzer_stop_fn g_real_buzzer_stop;
+static buzzer_sink_fn g_real_playback;
+static buzzer_sink_fn g_real_play_note;
+static buzzer_sink_fn g_real_warning;
+static buzzer_sink_fn g_real_bat_warning;
+static buzzer_sink_fn g_real_pairing;
+static buzzer_sink_fn g_real_pairing_done;
+static buzzer_sink_fn g_real_enable_bat;
+static int g_beeps_logged;
+
+static int beeps_muted(void)
+{
+    if (!file_exists(BEEPS_OFF_PATH))
+        return 0;
+    if (!g_beeps_logged) {
+        g_beeps_logged = 1;
+        log_line("beeps off");
+    }
+    return 1;
+}
+
+__attribute__((visibility("default")))
+int buzzer_play(unsigned type, const char *name, int loop, unsigned vol)
+{
+    if (beeps_muted())
+        return 1;
+    if (!g_real_buzzer_play)
+        g_real_buzzer_play = (buzzer_play_fn)dlsym(RTLD_NEXT_HANDLE, "buzzer_play");
+    return g_real_buzzer_play ? g_real_buzzer_play(type, name, loop, vol) : 0;
+}
+
+__attribute__((visibility("default")))
+int buzzer_stop(void)
+{
+    if (beeps_muted())
+        return 0;
+    if (!g_real_buzzer_stop)
+        g_real_buzzer_stop = (buzzer_stop_fn)dlsym(RTLD_NEXT_HANDLE, "buzzer_stop");
+    return g_real_buzzer_stop ? g_real_buzzer_stop() : 0;
+}
+
+__attribute__((visibility("default")))
+long gs_buzzer_playback(void *ctx, unsigned long freq, unsigned long duty,
+                        unsigned long ms)
+{
+    if (beeps_muted())
+        return 0;
+    if (!g_real_playback)
+        g_real_playback = (buzzer_sink_fn)dlsym(RTLD_NEXT_HANDLE, "gs_buzzer_playback");
+    return g_real_playback ? g_real_playback(ctx, freq, duty, ms) : 0;
+}
+
+__attribute__((visibility("default")))
+long gs_buzzer_play_note(void *ctx, unsigned long note, unsigned long extra,
+                         unsigned long unused)
+{
+    if (beeps_muted())
+        return 0;
+    if (!g_real_play_note)
+        g_real_play_note = (buzzer_sink_fn)dlsym(RTLD_NEXT_HANDLE, "gs_buzzer_play_note");
+    return g_real_play_note ? g_real_play_note(ctx, note, extra, unused) : 0;
+}
+
+#define BEEP_SYSTEM_FN(name, slot)                                            \
+    __attribute__((visibility("default")))                                    \
+    long name(void *a, unsigned long b, unsigned long c, unsigned long d)     \
+    {                                                                         \
+        if (beeps_muted())                                                    \
+            return 0;                                                         \
+        if (!(slot))                                                          \
+            (slot) = (buzzer_sink_fn)dlsym(RTLD_NEXT_HANDLE, #name);          \
+        return (slot) ? (slot)(a, b, c, d) : 0;                               \
+    }
+
+BEEP_SYSTEM_FN(gs_buzzer_warning, g_real_warning)
+BEEP_SYSTEM_FN(gs_buzzer_BatWarning, g_real_bat_warning)
+BEEP_SYSTEM_FN(gs_buzzer_pairing, g_real_pairing)
+BEEP_SYSTEM_FN(gs_buzzer_pairing_done, g_real_pairing_done)
+
+/* Battery-warning enable is state, not sound: always forward. */
+__attribute__((visibility("default")))
+long gs_buzzer_enable_bat(void *a, unsigned long b, unsigned long c,
+                          unsigned long d)
+{
+    if (!g_real_enable_bat)
+        g_real_enable_bat = (buzzer_sink_fn)dlsym(RTLD_NEXT_HANDLE, "gs_buzzer_enable_bat");
+    return g_real_enable_bat ? g_real_enable_bat(a, b, c, d) : 0;
 }
 
 /* ---- activation gate ---------------------------------------------------- */
@@ -662,6 +786,9 @@ typedef struct {
     int wrapped;
     int prepared;
     int rows;
+    int logged_reload;
+    int logged_ok;
+    int logged_fail;
     char ids[MAX_ROWS][MAX_ID + 1];
     char labels[MAX_ROWS][MAX_LABEL + 1];
     unsigned char items[MAX_ROWS][256] __attribute__((aligned(8)));
@@ -806,6 +933,10 @@ static int prepare_items(menu_state_t *ms, void *ds)
     }
     ms->rows = rows;
     ms->prepared = 1;
+    if (!ms->logged_ok) {
+        log_value("menu rows=", rows);
+        ms->logged_ok = 1;
+    }
     return 1;
 }
 
@@ -835,13 +966,22 @@ static void hook_reload(void *self)
 {
     menu_state_t *ms = state_for_self(self);
     void *ds = NULL;
+    int prepared = 0;
+    if (ms && !ms->logged_reload) {
+        log_line("reload hook");
+        ms->logged_reload = 1;
+    }
     if (ms)
         ds = *(void **)((char *)self + DS_OFFSET);
     if (ms && ds) {
         if (!ms->wrapped || ms->ds != ds)
             wrap_ds(ms, ds);
         if (ms->wrapped && ms->ds == ds)
-            prepare_items(ms, ds);
+            prepared = prepare_items(ms, ds);
+    }
+    if (ms && !prepared && !ms->logged_fail) {
+        log_line("prepare failed");
+        ms->logged_fail = 1;
     }
     if (g_orig_reload)
         g_orig_reload(self);
@@ -884,6 +1024,7 @@ static void menu_action(void *obj)
     row = found_row;
     if (!found->ids[row][0])
         return;
+    log_line("action");
     if (write_selection(found->ids[row])) {
         if (s_eq(found->ids[row], "stock"))
             log_line("selected stock");
