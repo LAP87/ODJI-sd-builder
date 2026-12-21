@@ -303,6 +303,18 @@ any local bundle.
   and performs the one-shot kexec after verifying the card and letting stock
   userspace settle. No `default.prop` or `/system` change is involved. This is
   an output artifact bundle; `build` never writes it to a device.
+  Safety invariants:
+  - Both `/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD` **and**
+    `/cache/upgrade_test/upgrade_info` are validated as empty or matching our
+    exact payload/tag before planting or removing (foreign OTA tags are left
+    untouched).
+  - `n3_autoboot.c` scans up to 16 KiB / 256 env entries, returns cleanly for
+    any process without `N3_SD_AUTOBOOT=1`, and requires
+    `/vendor/n3sd_autoboot.sh` to be a non-symlink regular file (`O_NOFOLLOW` +
+    `S_IFREG`) before exec.
+  - Fallback/recovery modes (removed card, `.n3-boot/DISABLED`,
+    `n3sd_autoboot.off`) and the freestanding `n3sd.so` build should be checked
+    with `n3sd_autoboot.dryrun` before relying on permanent autoboot.
 
 ### N3 early-init and slot-fallback notes
 

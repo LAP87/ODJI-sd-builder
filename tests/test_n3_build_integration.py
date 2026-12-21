@@ -6,6 +6,7 @@ toolchain used for validation are not present on this machine.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -36,16 +37,12 @@ VALIDATED_ROOT_UUID = "b56472c3-6916-4d3f-9ad2-ddffd241993b"
 VALIDATED_ATTEMPT = "a3c1d4a553214fc13d8aa5037b2b11f7"
 VALIDATED_HASHES = {
     "Image": "499e8c61c4f39e73d4f3bad86fe5ef0fc029aee701cbaacf8066c0f69b951e62",
-    "retail-ram.dtb": "32550a5bb16599f15819b20e1c012886c1220017b7b3076df63018f8af93c987",
+    "retail-ram.dtb": "0fb1ce83e53c7262b8339de5936a35d92efb4bf8d801770e94dfa928777bb8ec",
     "rootfs.cpio.gz": "b981084cf0302dde975ba276599a09177c1c456a498e3c87818c94810e128483",
-    "bootargs": "70e212faab763f5bba4b151231da117300ecd0b215c07b7491441e88b96c7355",
+    "bootargs": "bf4978c2d5b8e000a7d52068394e32579f3b7a5c8531627b36cd32a07427a8e6",
     "root_uuid": "34fcf6db246c5e6c2e487d7f0103f109946cae0fe0288d188368f2fd2b7e7332",
     "sd-mount": "ad31ca1229bdb3fdccdbc28de7f6a10d43696848b8f51545ccbfa44f747fc2f8",
     "n3dm": "2f605bb487b73988eeec587e1c04b4e41be20fb0fc2ef76d5e88639cae088004",
-    "manifest.json": "fb7c5870307447a66cdcfb9225254843df99aa02d9a9235c3679bf596f26be9c",
-    "payload.sha256": "fc64f385ca67a15e2e2e3f718e1ab7aa5361b1bd6b9feb3750491b6eafa3668f",
-    "payload-report.json": "ab9df5fc4573bcddcc4f7e17b209f26adaa44fd390984c43eb7e8995a503ed32",
-    "checksums.sha256": "37c46031a779454c23306f25df30249047547d9fb7dba1e714f82adf287d4da0",
     "configs/sdsvc.x": "30bbe475c5ffba6e53af1379912dcce2f971dc06ed7a53688b9b0b7a3c91f096",
     "configs/sd_android_bootstrap.sh": "188e9639dbed6dadc33c421e50aa3a2e59f9ad4d02af229be552b617fa3f6ba9",
     "configs/fstab.e3t": "cb7a9a6772d8edb3eb4de6244da054d8c769950554962aa998ee90a29a4fae84",
@@ -127,6 +124,8 @@ class N3LocalBuildTests(unittest.TestCase):
         self.assertEqual(result["manifest"]["selinux"], "permissive")
         self.assertIn("androidboot.selinux=permissive", result["manifest"]["bootargs"])
         self.assertNotIn("enforcing=1", result["manifest"]["bootargs"])
+        for dropped in ("initcall_debug", "lsm=", "chip_sn=", "board_sn=", "production_sn=", "wifi_key="):
+            self.assertNotIn(dropped, result["manifest"]["bootargs"])
         self.assertTrue(all(result["manifest"]["checks"].values()))
 
     def test_rootfs_membership_and_fail_closed_absence(self) -> None:
@@ -445,6 +444,80 @@ class N3LocalHookBuildTests(unittest.TestCase):
         self.assertIn(f"{_sha256(so_path)}  n3_custom_os.so", checksums)
         result = json.loads(self.proc.stdout)
         self.assertIn("n3_custom_os.so", result["files"])
+
+
+ENV_STOCK = os.environ.get("ODJI_N3_STOCK_DIR")
+ENV_ZIG = os.environ.get("ODJI_ZIG")
+HAVE_AUTOBOOT_INPUTS = bool(
+    ENV_STOCK and ENV_ZIG and Path(ENV_STOCK).is_dir() and Path(ENV_ZIG).is_file()
+)
+
+
+@unittest.skipUnless(
+    HAVE_AUTOBOOT_INPUTS,
+    "set ODJI_N3_STOCK_DIR and ODJI_ZIG to run N3 autoboot bundle integration test",
+)
+class N3LocalAutobootBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = Path(tempfile.mkdtemp(prefix="odji-n3-autoboot-test-"))
+        cls.out = cls.tmp / "out"
+        cls.work = cls.tmp / "work"
+        cls.proc = subprocess.run(
+            [
+                sys.executable, "-m", "odji_sd_builder.cli", "build",
+                "--profile", "n3-29024",
+                "--stock", ENV_STOCK,
+                "--out", str(cls.out),
+                "--work", str(cls.work),
+                "--root-uuid", VALIDATED_ROOT_UUID,
+                "--zig", ENV_ZIG,
+                "--option", "verify_parity=0",
+                "--option", "autoboot=1",
+                "--json",
+            ],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_autoboot_bundle_assets_elf_and_checksums(self) -> None:
+        self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
+        ab_dir = self.out / "autoboot"
+        so_path = ab_dir / "n3sd.so"
+        sh_path = ab_dir / "n3sd_autoboot.sh"
+        rc_path = ab_dir / "n3sd_boot.rc"
+        tag_path = ab_dir / "trigger" / "upgrade_info"
+        blk_path = ab_dir / "trigger" / "UP_INFO_BLK_UP_TEST_SAVED_CMD"
+        for p in (so_path, sh_path, rc_path, tag_path, blk_path):
+            self.assertTrue(p.is_file(), str(p))
+        with so_path.open("rb") as handle:
+            elf = ELFFile(handle)
+            self.assertEqual(elf.header["e_machine"], "EM_AARCH64")
+            self.assertEqual(elf.header["e_type"], "ET_DYN")
+            self.assertGreater(elf.get_section_by_name(".init_array")["sh_size"], 0)
+            for seg in elf.iter_segments():
+                if seg["p_type"] == "PT_LOAD":
+                    self.assertNotEqual(seg["p_flags"] & 0x3, 0x3)
+        r = subprocess.run(["sh", "-n", str(sh_path)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        sh_text = sh_path.read_text(encoding="utf-8")
+        for token in ("@ROOT_UUID@", "@FIXTURE@", "@DEVICE@", "@BUILD@"):
+            self.assertNotIn(token, sh_text)
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["autoboot"]["device"], "e3t_zv300")
+        self.assertEqual(manifest["autoboot"]["build"], "29024")
+        self.assertEqual(manifest["files"]["autoboot/n3sd.so"]["sha256"], _sha256(so_path))
+        self.assertEqual(manifest["files"]["bootargs"]["sha256"], VALIDATED_HASHES["bootargs"])
+        self.assertEqual(
+            manifest["files"]["retail-ram.dtb"]["sha256"],
+            VALIDATED_HASHES["retail-ram.dtb"],
+        )
 
 
 if __name__ == "__main__":

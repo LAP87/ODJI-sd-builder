@@ -82,10 +82,9 @@ partition_device() {
 }
 
 restore_prop() {
+    # Restore only values that were non-empty before we changed them.
     if [ -n "$2" ]; then
         setprop "$1" "$2" >/dev/null 2>&1 || true
-    else
-        setprop "$1" "" >/dev/null 2>&1 || true
     fi
 }
 
@@ -148,15 +147,29 @@ is_kexec_loaded() {
 # The stock upgrade_test loader consumes these two cache files once per boot
 # and runs the saved command as root. Re-planting them here makes autoboot
 # persist across boots without touching /system, /vendor/default.prop or env.
+EXPECTED_TAG_TEXT=$(printf 'upgrade_tag:%s\nvalue:0x%x' "$TAG_KEY" "${#PAYLOAD}")
+EXPECTED_TAG_BYTES=$((${#EXPECTED_TAG_TEXT} + 1))
+
+block_is_ours_or_empty() {
+    [ ! -e "$BLOCK" ] && [ ! -L "$BLOCK" ] && return 0
+    [ -f "$BLOCK" ] && [ ! -L "$BLOCK" ] || return 1
+    [ "$(size "$BLOCK")" = 0 ] && return 0
+    [ -r "$BLOCK" ] || return 1
+    [ "$(size "$BLOCK")" = "${#PAYLOAD}" ] || return 1
+    [ "$(cat "$BLOCK" 2>/dev/null || true)" = "$PAYLOAD" ]
+}
+
+tag_is_ours_or_empty() {
+    [ ! -e "$TAG" ] && [ ! -L "$TAG" ] && return 0
+    [ -f "$TAG" ] && [ ! -L "$TAG" ] || return 1
+    [ "$(size "$TAG")" = 0 ] && return 0
+    [ -r "$TAG" ] || return 1
+    [ "$(size "$TAG")" = "$EXPECTED_TAG_BYTES" ] || return 1
+    [ "$(cat "$TAG" 2>/dev/null || true)" = "$EXPECTED_TAG_TEXT" ]
+}
+
 trigger_foreign() {
-    local have_block=0 have_tag=0
-    [ -e "$BLOCK" ] && have_block=1
-    [ -e "$TAG" ] && have_tag=1
-    [ "$have_block" = 0 ] && [ "$have_tag" = 0 ] && return 1
-    if [ -f "$BLOCK" ] && [ -r "$BLOCK" ] && [ "$(cat "$BLOCK" 2>/dev/null || true)" = "$PAYLOAD" ]; then
-        return 1
-    fi
-    if [ "$(size "$BLOCK")" = 0 ] && [ "$(size "$TAG")" = 0 ]; then
+    if block_is_ours_or_empty && tag_is_ours_or_empty; then
         return 1
     fi
     return 0
@@ -268,8 +281,8 @@ take_lock() {
 # ---- main --------------------------------------------------------------
 say "start ctx=$(cat /proc/self/attr/current 2>/dev/null || echo unknown)"
 
-if [ "$(getprop ro.product.device 2>/dev/null || true)" != "e3t_zv300" ] ||
-   [ "$(getprop ro.build.version.incremental 2>/dev/null || true)" != "29024" ]; then
+if [ "$(getprop ro.product.device 2>/dev/null || true)" != "@DEVICE@" ] ||
+   [ "$(getprop ro.build.version.incremental 2>/dev/null || true)" != "@BUILD@" ]; then
     fail_stock "unexpected stock device/build; not re-arming"
 fi
 
@@ -365,7 +378,7 @@ if ! { [ "$(getprop init.svc.dji_glasses 2>/dev/null || true)" = "running" ] ||
        (command -v pidof >/dev/null 2>&1 && pidof dji_glasses >/dev/null 2>&1); }; then
     fail_stock "no stock dji_glasses after 60s"
 fi
-sleep 3
+sleep "${N3SD_SETTLE_SECS:-3}"
 [ ! -e "$OFF" ] || { trigger_remove; fail_stock "disabled by $OFF"; }
 [ ! -e "$BOOTDIR/DISABLED" ] || fail_stock "disabled by card marker"
 

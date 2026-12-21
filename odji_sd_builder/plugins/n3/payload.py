@@ -416,8 +416,12 @@ def build_payload(
         script_text = (TEMPLATES_DIR / "n3sd_autoboot.sh").read_text(encoding="utf-8")
         script_text = script_text.replace("@ROOT_UUID@", str(root_uuid))
         script_text = script_text.replace("@FIXTURE@", str(pins["fixture_id"]))
-        if "@ROOT_UUID@" in script_text or "@FIXTURE@" in script_text:
-            raise ValueError("autoboot script placeholders were not rendered")
+        device_name = str(profile_data["device"])
+        script_text = script_text.replace("@DEVICE@", device_name)
+        script_text = script_text.replace("@BUILD@", str(build_profile.build_incremental))
+        for token in ("@ROOT_UUID@", "@FIXTURE@", "@DEVICE@", "@BUILD@"):
+            if token in script_text:
+                raise ValueError(f"autoboot script placeholder was not rendered: {token}")
         script_bytes = script_text.encode("utf-8")
         script_path = autoboot_dir / "n3sd_autoboot.sh"
         script_path.write_bytes(script_bytes)
@@ -432,6 +436,8 @@ def build_payload(
         block_path.chmod(0o600)
         autoboot_manifest = {
             "mode": "cache-trigger",
+            "device": device_name,
+            "build": build_profile.build_incremental,
             "root_uuid": str(root_uuid),
             "fixture_id": pins["fixture_id"],
             "trigger_payload": trigger_payload,
