@@ -315,6 +315,50 @@ any local bundle.
   - Fallback/recovery modes (removed card, `.n3-boot/DISABLED`,
     `n3sd_autoboot.off`) and the freestanding `n3sd.so` build should be checked
     with `n3sd_autoboot.dryrun` before relying on permanent autoboot.
+- `odji_menu=1` emits the stock-menu ODJI OS selector (host output, not written
+  to a device):
+  - `n3_odji_menu.so` → flat `/vendor/n3_odji_menu.so`; the generated
+    `sdsvc.x` adds it as `LD_PRELOAD` (and `N3_ODJI_MENU=1`) only to the stock
+    `service dji_glasses /system/bin/dji_glasses -g -f`. The preload gates on
+    that env marker, euid 0, the `dji_glasses` process and build `29024`
+    (`ro.build.version.incremental`), then prepends `ODJI: Stock` and one row
+    per `/data/n3/os.d/<id>.sh` entry to the stock main and More menus
+    (`DuThemedControlsMainMenu`/`DuThemedControlsMoreMenu`, using the N3 0900
+    GOT object-vtable slots). Selecting an entry atomically writes
+    `/data/n3/custom_os.selection` and, for a custom entry, reboots. A missing
+    symbol, unsupported build or failed page permission leaves the stock UI
+    untouched. `/data/n3/odji_menu.off` disables it for a session.
+  - `odji_menu/custom_os_handoff.sh` → `/data/n3/custom_os_handoff.sh`: generic
+    boot dispatcher. Entries are regular non-symlink scripts under
+    `/data/n3/os.d/<id>.sh` (`id` is `[A-Za-z0-9._-]+`, max 40 chars, not
+    starting with `.` or `..`, not `stock`/`none`; optional first line
+    `# name: Display Name`). At boot it reads the selection (trimmed first
+    line; `stock`, `none` or empty stays stock), runs
+    `/system/bin/sh /data/n3/os.d/<id>.sh start`, and restores the stock UI on
+    a non-zero exit. `/data/n3/DISABLED` and charger bootmode skip it.
+  - `odji_menu/odji_select.sh` → `/data/n3/odji_select.sh`: helper for custom
+    OSes or hosts: `odji_select.sh <stock|id> [reboot]` writes the selection
+    atomically and optionally reboots. A custom OS's own "return to stock" hook
+    only needs this selection change plus a reboot; it always lands back in
+    the stock SD-card OS.
+  - The selector is only part of the stock SD-OS UI. Tinkerglass, Raven or any
+    other custom OS runs its own UI/process and does not load
+    `n3_odji_menu.so`; do not embed the ODJI menu in them. `odji_menu=1`
+    auto-enables the profile `custom_os.boot` hook (service `n3_custom_os`)
+    unless a conflicting `custom_os_hook`/`custom_os`/`overlay` option disables
+    it, in which case the build fails closed. The generated handoff/select
+    scripts are local baking inputs; keep owner-supplied entry scripts and
+    custom-OS payloads outside this MIT repository.
+  - A local entry is a tiny owner-supplied script on the card, for example an
+    existing Tinkerglass/Raven install gets `/data/n3/os.d/tinkerglass.sh` and
+    `/data/n3/os.d/raven.sh` wrappers whose ids match the previous selection
+    names and whose bodies call that OS's own start command; the optional
+    `# name:` line sets the menu label. Up to 8 entries are listed. The menu
+    rescans `/data/n3/os.d` and the selection on every menu reload.
+  - Host-tested only: the preload shape follows the documented OpenDJI N3
+    menu-inject slots and has a host C test, shell tests cover handoff/select;
+    on-device menu rendering, selection/reboot and handoff dispatch are not yet
+    validated on hardware.
 
 ### N3 early-init and slot-fallback notes
 

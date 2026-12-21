@@ -14,8 +14,12 @@ portions of the N3 config/template helpers (`configs.py`, `templates/`,
 `payload.py`). The N3 build 29024 layout values, symbol aliases, service
 selection and cold-state overrides come from ODJI's N3 SD-card OS findings.
 
-The full MIT license text is reproduced in the repository root
-`THIRD_PARTY_NOTICES.md` and `LICENSE`.
+The N3 stock-menu ODJI selector (`templates/n3_odji_menu.c`) uses the
+MIT-documented menu-injection shape from OpenDJI's `menu-inject` mod
+(<https://github.com/LAP87/OpenDJI>, MIT); the implementation here is original
+and freestanding. Its N3 0900 menu object-vtable GOT offsets and EW slot
+layout are documented facts from that project. The full MIT license text is
+reproduced in the repository root `THIRD_PARTY_NOTICES.md` and `LICENSE`.
 
 No DJI firmware, binaries, decompiled code, device serials or keys are stored
 in this package. Stock system/vendor/rootfs/kernel/FDT inputs are supplied by

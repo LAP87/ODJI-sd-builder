@@ -100,6 +100,17 @@ Additional `--option KEY=VALUE` flag for `n3-29024`:
   `/system`; the generated manifest records the exact files and trigger
   command. The bundle is host output only (it is not written to a device by
   `build`).
+- `--option odji_menu=1`: emit the stock-SD-OS-only ODJI OS selector
+  (`n3_odji_menu.so`) plus `odji_menu/custom_os_handoff.sh` and
+  `odji_menu/odji_select.sh`. The preload is added only to the stock
+  `dji_glasses` service (`LD_PRELOAD=/vendor/n3_odji_menu.so`) and prepends
+  `ODJI: Stock` plus one row per loadable `/data/n3/os.d/<id>.sh` entry to the
+  stock main and More menus. A custom OS (Tinkerglass, Raven or any other
+  entry) is a separate UI and never gets the ODJI menu; it can return to the
+  stock SD OS by writing `stock` to `/data/n3/custom_os.selection` and
+  rebooting (for example with `odji_select.sh stock reboot`). The option
+  auto-enables the generic custom-OS handoff hook unless it was explicitly
+  disabled; see [`docs/OVERLAY.md`](docs/OVERLAY.md).
 
 The CLI is the primary interface. Output is human-readable by default and
 machine-readable with `--json`.

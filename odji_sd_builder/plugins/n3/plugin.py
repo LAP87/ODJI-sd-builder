@@ -22,13 +22,13 @@ from ...core.plugin_api import (
     StockValidationError,
 )
 from ...profile import Profile
-from .configs import resolve_custom_os_options
 from .constants import build_n3_profile
 from .fdt import build_sd_dtb, extract_forwarded_bootargs, parse_fdt
 from .kallsyms import decode_kallsyms
 from .payload import (
     build_payload,
     resolve_autoboot_option,
+    resolve_n3_hooks,
     resolve_root_uuid_and_attempt,
     resolve_selinux_mode,
 )
@@ -140,7 +140,7 @@ class N3Plugin:
             root_uuid, attempt = resolve_root_uuid_and_attempt(profile.data, options)
             selinux_mode = resolve_selinux_mode(options, profile.data)
             autoboot_enabled = resolve_autoboot_option(options)
-            custom_os_hook = resolve_custom_os_options(options, profile.data)
+            custom_os_hook, odji_menu_enabled = resolve_n3_hooks(options, profile.data)
             validated_overlay = _validate_requested_overlay(options, profile.data)
         except (ValueError, FileNotFoundError) as exc:
             raise BuildError(str(exc)) from exc
@@ -166,6 +166,23 @@ class N3Plugin:
                 5, f"compile generic custom-OS preload {preload_output} with Zig"
             )
             hook_plan = {**custom_os_hook, "preload_output": preload_output}
+        odji_menu_plan = None
+        if odji_menu_enabled:
+            odji_outputs = [
+                "n3_odji_menu.so",
+                "odji_menu/custom_os_handoff.sh",
+                "odji_menu/odji_select.sh",
+            ]
+            outputs.extend(odji_outputs)
+            steps.insert(5, "compile stock-menu ODJI selector preload n3_odji_menu.so with Zig")
+            steps.insert(6, "render generic OS entry handoff and selection helper scripts")
+            odji_menu_plan = {
+                "preload": "/vendor/n3_odji_menu.so",
+                "preload_output": "n3_odji_menu.so",
+                "entries_dir": "/data/n3/os.d",
+                "selection": "/data/n3/custom_os.selection",
+                "outputs": odji_outputs,
+            }
         autoboot_plan = None
         if autoboot_enabled:
             autoboot_outputs = [
@@ -188,6 +205,7 @@ class N3Plugin:
             "selinux": selinux_mode,
             "autoboot": autoboot_plan,
             "custom_os_hook": hook_plan,
+            "odji_menu": odji_menu_plan,
             "kernel_release": build_profile.kernel_release,
             "subtree": build_profile.subtree_path,
             "stock_fdt_sha256": stock["stock_fdt_sha256"],

@@ -80,6 +80,36 @@ def resolve_autoboot_option(options: dict) -> bool:
     return _parse_bool_option(options["autoboot"], "autoboot")
 
 
+def resolve_odji_menu_option(options: dict) -> bool:
+    """Return whether the optional stock-menu ODJI OS selector is built."""
+    if "odji_menu" not in options:
+        return False
+    return _parse_bool_option(options["odji_menu"], "odji_menu")
+
+
+def resolve_n3_hooks(options: dict, profile_data: dict) -> tuple[dict | None, bool]:
+    """Resolve the N3 custom-OS handoff hook and stock-menu ODJI selector options.
+
+    ``odji_menu=1`` auto-enables the profile's generic custom-OS handoff hook so
+    the selected entry is dispatched on the next boot; combining it with an
+    explicit conflicting hook/overlay disable fails closed.
+    """
+    odji_menu = resolve_odji_menu_option(options)
+    custom_os_hook = configs.resolve_custom_os_options(options, profile_data)
+    if odji_menu and custom_os_hook is None:
+        if any(key in options for key in ("custom_os_hook", "custom_os", "overlay")):
+            raise ValueError(
+                "odji_menu=1 requires the custom-OS handoff hook; "
+                "remove the conflicting custom_os_hook/custom_os/overlay option"
+            )
+        custom_os_hook = configs.resolve_custom_os_options(
+            {"custom_os_hook": "1"}, profile_data
+        )
+        if custom_os_hook is None:
+            raise ValueError("odji_menu=1 requires a custom_os.boot profile hook")
+    return custom_os_hook, odji_menu
+
+
 def resolve_selinux_mode(options: dict, profile_data: dict | None = None) -> str:
     """Select the N3 boot SELinux mode; permissive is the SD modding default.
 
@@ -179,6 +209,52 @@ def _compile_autoboot_preload(zig: Path, output: Path, work_dir: Path) -> bytes:
     return data
 
 
+def _compile_odji_menu_preload(
+    zig: Path, output: Path, work_dir: Path, build_incremental: str
+) -> bytes:
+    os.environ.setdefault("ZIG_LOCAL_CACHE_DIR", str(work_dir / "zig-local"))
+    os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR", str(work_dir / "zig-global"))
+    template = (TEMPLATES_DIR / "n3_odji_menu.c").read_text(encoding="utf-8")
+    if "@BUILD@" not in template:
+        raise ValueError("n3_odji_menu.c lacks @BUILD@ placeholder")
+    rendered = template.replace("@BUILD@", build_incremental)
+    if "@BUILD@" in rendered or not build_incremental.isdigit():
+        raise ValueError("invalid N3 odji_menu build placeholder")
+    source = work_dir / "n3_odji_menu.c"
+    source.write_text(rendered, encoding="utf-8")
+    data = compile_shared_aarch64(
+        zig, source, output, soname=output.name
+    )
+    with output.open("rb") as handle:
+        elf = ELFFile(handle)
+        if elf.header["e_machine"] != "EM_AARCH64" or elf.header["e_type"] != "ET_DYN":
+            raise ValueError(f"{output.name} is not an AArch64 shared library")
+        init_array = elf.get_section_by_name(".init_array")
+        if init_array is None or init_array["sh_size"] == 0:
+            raise ValueError(f"{output.name} is missing its constructor")
+        for segment in elf.iter_segments():
+            if segment["p_type"] == "PT_LOAD" and (segment["p_flags"] & 0x3) == 0x3:
+                raise ValueError(f"{output.name} violates W^X (writable+executable segment)")
+        dynamic = elf.get_section_by_name(".dynamic")
+        if dynamic is not None:
+            needed = [tag.needed for tag in dynamic.iter_tags() if tag.entry.d_tag == "DT_NEEDED"]
+            if needed:
+                raise ValueError(f"{output.name} has unexpected DT_NEEDED: {needed!r}")
+        dynsym = elf.get_section_by_name(".dynsym")
+        if dynsym is None:
+            raise ValueError(f"{output.name} is missing .dynsym")
+        imports = sorted(
+            sym.name for sym in dynsym.iter_symbols()
+            if sym.name and sym["st_shndx"] == "SHN_UNDEF"
+        )
+        if imports not in (["dlopen", "dlsym"], ["dlsym"]):
+            raise ValueError(f"{output.name} imports unexpected symbols: {imports!r}")
+    if not data.startswith(b"\x7fELF"):
+        raise ValueError(f"{output.name} is not an ELF binary")
+    output.chmod(0o644)
+    return data
+
+
 def _compile_custom_os_preload(zig: Path, output: Path, work_dir: Path) -> bytes:
     os.environ.setdefault("ZIG_LOCAL_CACHE_DIR", str(work_dir / "zig-local"))
     os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR", str(work_dir / "zig-global"))
@@ -235,7 +311,7 @@ def build_payload(
     root_uuid, attempt = resolve_root_uuid_and_attempt(profile_data, options)
     selinux_mode = resolve_selinux_mode(options, profile_data)
     autoboot_enabled = resolve_autoboot_option(options)
-    custom_os_hook = configs.resolve_custom_os_options(options, profile_data)
+    custom_os_hook, odji_menu_enabled = resolve_n3_hooks(options, profile_data)
 
     warm = paths.warm_kernel.read_bytes()
     capture = paths.init_capture.read_bytes()
@@ -300,7 +376,9 @@ def build_payload(
     (out_dir / "root_uuid").write_text(str(root_uuid) + "\n", encoding="ascii")
 
     # 4. N3 configs + bootstrap rendered with the selected UUID and attempt.
-    sdsvc = configs.generate_sdsvc(stock, profile_data, custom_os=custom_os_hook)
+    sdsvc = configs.generate_sdsvc(
+        stock, profile_data, custom_os=custom_os_hook, odji_menu=odji_menu_enabled
+    )
     dvr = configs.generate_dvr_storage_json(stock)
     sd_fstab, vold_fstab, early_rc = configs.generate_fstab_files(stock, TEMPLATES_DIR)
     bootstrap = configs.render_bootstrap(
@@ -350,6 +428,32 @@ def build_payload(
         custom_os_so = _compile_custom_os_preload(
             zig, out_dir / custom_os_so_name, work_dir
         )
+    odji_menu_so = None
+    odji_menu_so_name = Path(configs.ODJI_MENU_PRELOAD).name
+    odji_menu_outputs: dict[str, Path] = {}
+    if odji_menu_enabled:
+        odji_menu_so = _compile_odji_menu_preload(
+            zig, out_dir / odji_menu_so_name, work_dir,
+            str(build_profile.build_incremental),
+        )
+        odji_dir = out_dir / "odji_menu"
+        odji_dir.mkdir(parents=True, exist_ok=True)
+        handoff_path = odji_dir / "custom_os_handoff.sh"
+        handoff_bytes = (TEMPLATES_DIR / "n3_custom_os_handoff.sh").read_bytes().replace(
+            b"\r\n", b"\n"
+        )
+        handoff_path.write_bytes(handoff_bytes)
+        handoff_path.chmod(0o755)
+        select_path = odji_dir / "odji_select.sh"
+        select_bytes = (TEMPLATES_DIR / "n3_odji_select.sh").read_bytes().replace(
+            b"\r\n", b"\n"
+        )
+        select_path.write_bytes(select_bytes)
+        select_path.chmod(0o755)
+        odji_menu_outputs = {
+            "odji_menu/custom_os_handoff.sh": handoff_path,
+            "odji_menu/odji_select.sh": select_path,
+        }
 
     # 6. Extract open-source Alpine busybox/musl from cached/downloaded initramfs.
     alpine_entries = read_cpio_newc(_load_alpine_initramfs(paths, work_dir))
@@ -558,6 +662,36 @@ def build_payload(
         }
     if autoboot_manifest is not None:
         manifest["autoboot"] = autoboot_manifest
+    if odji_menu_enabled:
+        manifest["odji_menu"] = {
+            "preload": configs.ODJI_MENU_PRELOAD,
+            "preload_output": odji_menu_so_name,
+            "preload_mode": "0644",
+            "preload_sha256": sha256_bytes(odji_menu_so or b""),
+            "build": str(build_profile.build_incremental),
+            "menu_targets": ["DuThemedControlsMainMenu", "DuThemedControlsMoreMenu"],
+            "entries_dir": "/data/n3/os.d",
+            "selection": "/data/n3/custom_os.selection",
+            "note": "stock UI only; custom OS UIs do not load this preload",
+            "scripts": {
+                "handoff": {
+                    "output": "odji_menu/custom_os_handoff.sh",
+                    "target": "/data/n3/custom_os_handoff.sh",
+                    "mode": "0755",
+                    "sha256": sha256_bytes(
+                        (odji_menu_outputs["odji_menu/custom_os_handoff.sh"]).read_bytes()
+                    ),
+                },
+                "select": {
+                    "output": "odji_menu/odji_select.sh",
+                    "target": "/data/n3/odji_select.sh",
+                    "mode": "0755",
+                    "sha256": sha256_bytes(
+                        (odji_menu_outputs["odji_menu/odji_select.sh"]).read_bytes()
+                    ),
+                },
+            },
+        }
     for name in ("Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid", "sd-mount", "payload.sha256"):
         manifest["files"][name] = {
             "bytes": (out_dir / name).stat().st_size,
@@ -568,7 +702,17 @@ def build_payload(
             "bytes": (out_dir / custom_os_so_name).stat().st_size,
             "sha256": sha256_file(out_dir / custom_os_so_name),
         }
+    if odji_menu_enabled:
+        manifest["files"][odji_menu_so_name] = {
+            "bytes": (out_dir / odji_menu_so_name).stat().st_size,
+            "sha256": sha256_file(out_dir / odji_menu_so_name),
+        }
     for name, path in autoboot_file_specs.items():
+        manifest["files"][name] = {
+            "bytes": path.stat().st_size,
+            "sha256": sha256_file(path),
+        }
+    for name, path in odji_menu_outputs.items():
         manifest["files"][name] = {
             "bytes": path.stat().st_size,
             "sha256": sha256_file(path),
@@ -586,6 +730,9 @@ def build_payload(
     ]
     if custom_os_hook is not None:
         checksum_names.append(custom_os_so_name)
+    if odji_menu_enabled:
+        checksum_names.append(odji_menu_so_name)
+        checksum_names.extend(odji_menu_outputs)
     checksum_names.extend(autoboot_file_specs)
     for name in checksum_names:
         lines.append(f"{sha256_file(out_dir / name)}  {name}")
@@ -606,6 +753,9 @@ def build_payload(
     }
     if custom_os_hook is not None:
         output_files[custom_os_so_name] = out_dir / custom_os_so_name
+    if odji_menu_enabled:
+        output_files[odji_menu_so_name] = out_dir / odji_menu_so_name
+        output_files.update(odji_menu_outputs)
     for name, path in autoboot_file_specs.items():
         output_files[name] = path
     for name in files_cfg:

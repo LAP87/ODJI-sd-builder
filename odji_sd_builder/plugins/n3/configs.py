@@ -96,6 +96,8 @@ CUSTOM_OS_HOOK_DEFAULTS = {
     "trigger": "sd_os_handoff",
 }
 CUSTOM_OS_SCRIPT_ENV = "N3_CUSTOM_OS_SCRIPT"
+ODJI_MENU_PRELOAD = "/vendor/n3_odji_menu.so"
+ODJI_MENU_ENV = "N3_ODJI_MENU"
 
 
 _HOOK_KEYS = ("service", "carrier", "preload", "script", "trigger")
@@ -428,7 +430,10 @@ def stock_actions(rc: dict[str, list[str]], event: str, *prefixes: str) -> list[
 
 
 def generate_sdsvc(
-    stock: dict, profile_data: dict, custom_os: bool | str | dict | None = None
+    stock: dict,
+    profile_data: dict,
+    custom_os: bool | str | dict | None = None,
+    odji_menu: bool = False,
 ) -> bytes:
     custom_os_hook = resolve_custom_os_hook(custom_os)
     pins = profile_data["stock_hashes"]
@@ -832,6 +837,21 @@ def generate_sdsvc(
         raise ValueError(f"overlapping init sections: {sorted(cfg.keys() & extras.keys())}")
     cfg.update(extras)
 
+    # Optional ODJI selector preload, loaded only by the stock UI service.
+    if odji_menu:
+        glasses_headers = [h for h in cfg if h.startswith("service dji_glasses ")]
+        if len(glasses_headers) != 1:
+            raise ValueError("expected exactly one stock dji_glasses service for odji_menu")
+        glasses_header = glasses_headers[0]
+        glasses_actions = list(cfg[glasses_header])
+        if any("ld_preload" in line.lower() for line in glasses_actions):
+            raise ValueError("stock dji_glasses service already sets LD_PRELOAD")
+        glasses_actions.extend([
+            f"setenv LD_PRELOAD {ODJI_MENU_PRELOAD}",
+            f"setenv {ODJI_MENU_ENV} 1",
+        ])
+        cfg[glasses_header] = glasses_actions
+
     # Generic custom-OS handoff point. The optional service uses stock
     # dji_glasses only as the known-good dji_services carrier and never stops
     # the stock UI; a missing/broken preload or script exits and stock UI stays.
@@ -862,6 +882,11 @@ def generate_sdsvc(
     declared = [h.split()[1] for h in cfg if h.startswith("service ")]
     if len(set(declared)) != len(declared) or N3_EXCLUDED_SERVICES.intersection(declared):
         raise ValueError("excluded or duplicate service in generated sdsvc.x")
+    allowed_preloads = set()
+    if odji_menu:
+        allowed_preloads.add(f"setenv LD_PRELOAD {ODJI_MENU_PRELOAD}")
+    if custom_os_hook is not None:
+        allowed_preloads.add(f"setenv LD_PRELOAD {custom_os_hook['preload']}")
     for h, acts in cfg.items():
         if any(p in h for p in N3_EXCLUDED_PROPERTIES) or any(
             name in h.lower() for name in N3_FORBIDDEN_VENDOR_NAMES
@@ -889,10 +914,8 @@ def generate_sdsvc(
                 or "upgrade_test" in line
             ):
                 raise ValueError(f"forbidden action in N3 SD init profile: {line}")
-            if "ld_preload" in low and custom_os_hook is None:
-                raise ValueError(f"unexpected LD_PRELOAD without custom_os hook: {line}")
-            if "ld_preload" in low and line != f"setenv LD_PRELOAD {custom_os_hook['preload']}":
-                raise ValueError(f"unexpected LD_PRELOAD in custom_os hook: {line}")
+            if "ld_preload" in low and line not in allowed_preloads:
+                raise ValueError(f"unexpected LD_PRELOAD in N3 SD init profile: {line}")
 
     header_lines = [
         f"# Build {profile_data["build_incremental"]} N3 SD OS init profile "
@@ -903,6 +926,10 @@ def generate_sdsvc(
         header_lines.append(
             f"# Optional generic custom-OS hook: service {custom_os_hook['service']} "
             f"preloads {custom_os_hook['preload']} and runs {custom_os_hook['script']}; stock UI fallback stays armed."
+        )
+    if odji_menu:
+        header_lines.append(
+            f"# Optional stock-menu ODJI OS selector: stock dji_glasses preloads {ODJI_MENU_PRELOAD}."
         )
     rendered = "\n".join(header_lines) + "\n\n" + "\n\n".join(
         "\n".join([h, *(f"    {l}" for l in acts)]) for h, acts in cfg.items()
