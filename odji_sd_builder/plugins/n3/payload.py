@@ -669,7 +669,7 @@ def build_payload(
             "preload_mode": "0644",
             "preload_sha256": sha256_bytes(odji_menu_so or b""),
             "build": str(build_profile.build_incremental),
-            "menu_targets": ["DuThemedControlsMainMenu", "DuThemedControlsMoreMenu"],
+            "menu_targets": ["DuThemedControlsMainMenu"],
             "entries_dir": "/data/n3/os.d",
             "selection": "/data/n3/custom_os.selection",
             "note": "stock UI only; custom OS UIs do not load this preload",

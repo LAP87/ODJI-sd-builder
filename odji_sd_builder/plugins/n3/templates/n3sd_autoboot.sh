@@ -286,6 +286,11 @@ if [ "$(getprop ro.product.device 2>/dev/null || true)" != "@DEVICE@" ] ||
     fail_stock "unexpected stock device/build; not re-arming"
 fi
 
+# The stock upgrade_test process deletes its saved command files right after
+# launching the background shell. Wait for that cleanup before planting the
+# copy for the next boot, otherwise it can remove our fresh trigger.
+sleep "${N3SD_REARM_SECS:-1}"
+
 if [ -e "$OFF" ]; then
     say "disabled by $OFF; removing trigger"
     trigger_remove
@@ -452,6 +457,9 @@ say "kexec payload loaded"
 umount "$MNT" >/dev/null 2>&1 || fail_stock "umount N3ROOT failed"
 mounted=0
 rmdir "$MNT" >/dev/null 2>&1 || true
+if ! trigger_plant; then
+    fail_stock "could not re-arm trigger before switch: $TRIGGER_ERR"
+fi
 sync
 say "executing kexec -e"
 kexec -c -e >>"$LOG" 2>&1

@@ -28,6 +28,8 @@ mkdir -p "${SELECT%/*}" 2>/dev/null || true
 tmp="$SELECT.tmp"
 printf '%s\n' "$sel" > "$tmp" || exit 1
 mv "$tmp" "$SELECT" || exit 1
+# Make the rename durable before an immediate reboot.
+sync
 if [ "${2:-}" = "reboot" ]; then
     reboot
 fi

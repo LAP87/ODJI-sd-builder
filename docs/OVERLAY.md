@@ -321,13 +321,17 @@ any local bundle.
     `sdsvc.x` adds it as `LD_PRELOAD` (and `N3_ODJI_MENU=1`) only to the stock
     `service dji_glasses /system/bin/dji_glasses -g -f`. The preload gates on
     that env marker, euid 0, the `dji_glasses` process and build `29024`
-    (`ro.build.version.incremental`), then prepends `ODJI: Stock` and one row
-    per `/data/n3/os.d/<id>.sh` entry to the stock main and More menus
-    (`DuThemedControlsMainMenu`/`DuThemedControlsMoreMenu`, using the N3 0900
-    GOT object-vtable slots). Selecting an entry atomically writes
-    `/data/n3/custom_os.selection` and, for a custom entry, reboots. A missing
-    symbol, unsupported build or failed page permission leaves the stock UI
-    untouched. `/data/n3/odji_menu.off` disables it for a session.
+    (`ro.build.version.incremental`), then adds a single `ODJI` row to the
+    stock main sidebar (`DuThemedControlsMainMenu`, using the N3 0900 GOT
+    object-vtable slot) via `MxBindableAbstractMenu_AddItemFromData` after a
+    zero-count stock Reload. Selecting that row swaps the list to the ODJI OS
+    page: `Back`, `Stock`, and one row per `/data/n3/os.d/<id>.sh` entry;
+    the Back row returns to the main list. Selecting an entry atomically
+    writes `/data/n3/custom_os.selection`; a custom entry reboots, while
+    Stock returns to the main page. Rows use fresh `EwNewStringAnsi` strings
+    and cleared enable outlets; a missing symbol, unsupported build or failed
+    page permission leaves the stock UI untouched. `/data/n3/odji_menu.off`
+    disables it for a session.
     The same preload also interposes the N3 PWM buzzer entry points
     (`buzzer_play`/`stop`, `gs_buzzer_*`): touching `/data/n3/beeps.off`
     mutes every PWM tone immediately (checked per call, no restart); without
@@ -358,14 +362,14 @@ any local bundle.
     `/data/n3/os.d/raven.sh` wrappers whose ids match the previous selection
     names and whose bodies call that OS's own start command; the optional
     `# name:` line sets the menu label. Up to 8 entries are listed. The menu
-    rescans `/data/n3/os.d` and the selection on every menu reload.
-  - Host tests cover the preload wrapper/parser and the handoff/select scripts.
-    On N3 0900 (2026-12-21) the deployed preload loaded into stock
-    `dji_glasses` via `sdsvc.x`, patched the stock main/More menus, discovered
-    the `/data/n3/os.d` entries and prepared the ODJI rows; selecting the
-    Stock row wrote `/data/n3/custom_os.selection` without rebooting. Visual
-    menu confirmation and booting a custom entry from the menu remain to be
-    exercised.
+    rescans `/data/n3/os.d` and the selection when the ODJI page opens.
+  - Host tests cover the preload injection/parser and the handoff/select
+    scripts. Live N3 0900 validation (2026-12-21) covered menu load, Stock/Back
+    selection, custom-entry selection and boot (Tinkerglass) and returning to
+    the stock SD OS with `odji_select.sh stock reboot`; the earlier data-source
+    wrapper and EW-reclaim crashes were fixed by fresh EW strings, deferred
+    page switching via `EwPostSignal`, cleared enable outlets, EW-safe action
+    slot markers, and fsync of the selection rename.
 
 ### N3 early-init and slot-fallback notes
 

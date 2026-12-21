@@ -4,25 +4,24 @@
  * Stock-menu ODJI OS selector preload for the N3 SD-card OS.
  *
  * Loaded into the stock /system/bin/dji_glasses UI service by sdsvc.x only
- * (N3_ODJI_MENU=1). It adds one row per loadable OS entry under
- * /data/n3/os.d/<id>.sh, plus a "Stock" row, to the stock main and More menus.
- * Selecting an entry atomically writes /data/n3/custom_os.selection and
- * reboots; /data/n3/custom_os_handoff.sh dispatches the selected entry on the
- * next boot. Custom OSes are separate UIs and never get the ODJI menu; their
- * own "return to stock" hook only has to write "stock" to the selection file
- * and reboot.
+ * (N3_ODJI_MENU=1). It adds a single "ODJI" row to the stock main sidebar;
+ * selecting it swaps the list to the ODJI OS page (Back, Stock, and one row
+ * per loadable OS entry under /data/n3/os.d/<id>.sh). Selecting an entry
+ * atomically writes /data/n3/custom_os.selection and reboots;
+ * /data/n3/custom_os_handoff.sh dispatches the selected entry on the next
+ * boot. Custom OSes are separate UIs and never get the ODJI menu; their own
+ * "return to stock" hook only has to write "stock" to the selection file and
+ * reboot.
  *
  * Injection shape (N3 fw 01.00.0900 / build 29024):
  *   - patch object-vtable slots Reload (55) and Dismiss (57) of the stock
- *     menus pointed to by the libew_gls.so GOT slots +0x6316bf0 (main) and
- *     +0x6319460 (more);
- *   - wrap each menu's MxBindableAbstractMenu data source (menu + 73*8) with
- *     private Size (11) and At (12) slots that prepend the ODJI rows;
- *   - build rows from the first stock row template with EwNewStringAnsi.
- * The technique is the MIT-documented OpenDJI menu-inject shape; this file is
- * an original, freestanding implementation for ODJI SD Builder. No DJI binary
- * is included. Any missing symbol, unsupported build or failed mprotect leaves
- * the stock UI untouched.
+ *     main menu pointed to by the libew_gls.so GOT slot +0x6316bf0;
+ *   - inside Reload run the stock Reload against a zero-count view of the
+ *     menu data source, then add the ODJI rows and stock rows explicitly
+ *     with MxBindableAbstractMenu_AddItemFromData (fresh EwNewStringAnsi
+ *     strings and cloned row templates, cleared enable outlets).
+ * Any missing symbol, unsupported build or failed mprotect leaves the stock
+ * UI untouched.
  *
  * Freestanding on purpose: only dlsym/dlopen are imported from bionic; all
  * file, directory, sleep and memory calls are raw syscalls. The late init
@@ -48,7 +47,7 @@
 #define ENVIRON_PATH "/proc/self/environ"
 
 #define MAX_ENTRIES 8
-#define MAX_ROWS (1 + MAX_ENTRIES)
+#define MAX_ROWS (2 + MAX_ENTRIES)
 #define MAX_MENUS 2
 #define MAX_ID 40
 #define MAX_LABEL 40
@@ -63,7 +62,6 @@
 #define DS_SIZE 11
 #define DS_AT 12
 #define GOT_MAIN 0x6316bf0UL
-#define GOT_MORE 0x6319460UL
 
 #define AT_FDCWD (-100L)
 #define O_RDONLY 0L
@@ -320,6 +318,7 @@ static void log_line(const char *msg)
     sys_write(fd, "[odji-menu] ", 12);
     sys_write(fd, msg, s_len(msg));
     sys_write(fd, "\n", 1);
+    sys_fsync(fd);
     sys_close(fd);
 }
 
@@ -743,7 +742,20 @@ static int write_selection(const char *id)
     sys_close(fd);
     if (rc < 0)
         return 0;
-    return sys_renameat(AT_FDCWD, tmp, AT_FDCWD, SELECT_PATH) == 0;
+    if (sys_renameat(AT_FDCWD, tmp, AT_FDCWD, SELECT_PATH) != 0)
+        return 0;
+    /* Make the rename survive the immediate reboot that follows. */
+    {
+        long dfd = sys_openat(AT_FDCWD, DATA_DIR,
+                              O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
+        if (dfd < 0)
+            return 0;
+        rc = sys_fsync(dfd);
+        sys_close(dfd);
+        if (rc < 0)
+            return 0;
+    }
+    return 1;
 #endif
 }
 
@@ -763,6 +775,8 @@ typedef void *(*fn_newstr)(const char *);
 typedef int (*fn_size)(void *);
 typedef void *(*fn_at)(void *, int);
 typedef int (*fn_setnoi)(void *, int);
+typedef void (*fn_additem)(void *, void *);
+typedef int (*fn_postsignal)(void *, void *, void *);
 typedef int (*fn_pcreate)(unsigned long *, const void *, void *(*)(void *), void *);
 typedef int (*fn_dladdr)(const void *, void *);
 
@@ -770,45 +784,42 @@ static fn_voidp g_orig_reload;
 static fn_voidp g_orig_dismiss;
 static fn_newstr g_new_str;
 static fn_setnoi g_set_noi;
+static fn_additem g_add_item;
+static fn_postsignal g_post_signal;
 static fn_dladdr g_dladdr;
 static void *g_ew_base;
 static void *g_main_vmt;
-static void *g_more_vmt;
 static int g_patched_main;
-static int g_patched_more;
 
 typedef struct {
     void *self;
     void *ds;
-    void *ds_vmt[32];
-    fn_size orig_size;
-    fn_at orig_at;
-    int wrapped;
-    int prepared;
+    int page;                    /* 0 = normal stock menu, 1 = ODJI OS list */
     int rows;
-    int logged_reload;
-    int logged_ok;
-    int logged_fail;
+    unsigned long orig_size;
+    unsigned long orig_at;
     char ids[MAX_ROWS][MAX_ID + 1];
     char labels[MAX_ROWS][MAX_LABEL + 1];
     unsigned char items[MAX_ROWS][256] __attribute__((aligned(8)));
     unsigned char acts[MAX_ROWS][64] __attribute__((aligned(8)));
-    int markers[MAX_ROWS];
-    void *title_obj[MAX_ROWS];
-    char title_txt[MAX_ROWS][MAX_TITLE];
-    void *sub_obj[MAX_ROWS];
-    char sub_txt[MAX_ROWS][MAX_SUB];
+    unsigned long markers[MAX_ROWS][4];
+    int logged_reload;
+    int logged_ok;
+    int logged_fail;
 } menu_state_t;
 
-static menu_state_t g_menus[MAX_MENUS];
+static menu_state_t g_menus[2];
+static void *g_fake_ds_vmt[64];
 
-static menu_state_t *state_for_self(void *self)
+static menu_state_t *state_for_self(void *self, int create)
 {
     int i;
-    for (i = 0; i < MAX_MENUS; i++)
+    for (i = 0; i < 2; i++)
         if (g_menus[i].self == self)
             return &g_menus[i];
-    for (i = 0; i < MAX_MENUS; i++) {
+    if (!create)
+        return NULL;
+    for (i = 0; i < 2; i++) {
         if (!g_menus[i].self) {
             m_zero(&g_menus[i], sizeof g_menus[i]);
             g_menus[i].self = self;
@@ -818,188 +829,203 @@ static menu_state_t *state_for_self(void *self)
     return NULL;
 }
 
-static menu_state_t *state_for_ds(void *ds)
+static int zero_count(void *ds)
 {
-    int i;
-    for (i = 0; i < MAX_MENUS; i++)
-        if (g_menus[i].wrapped && g_menus[i].ds == ds)
-            return &g_menus[i];
-    return NULL;
-}
-
-static int wrap_size(void *ds)
-{
-    menu_state_t *ms = state_for_ds(ds);
-    if (!ms || !ms->orig_size)
-        return 0;
-    if (ms->prepared)
-        return ms->orig_size(ds) + ms->rows;
-    return ms->orig_size(ds);
-}
-
-static void *wrap_at(void *ds, int index)
-{
-    menu_state_t *ms = state_for_ds(ds);
-    if (!ms || !ms->orig_at)
-        return NULL;
-    if (ms->prepared && index >= 0 && index < ms->rows)
-        return ms->items[index];
-    return ms->orig_at(ds, index - (ms->prepared ? ms->rows : 0));
-}
-
-static void prepare_row_title(menu_state_t *ms, int row, const char *id,
-                              const char *label)
-{
-    char title[MAX_TITLE];
-    char sub[MAX_SUB];
-    int n = 0, i = 0;
-    const char *prefix = "ODJI: ";
-    while (prefix[n] && n + 1 < MAX_TITLE) {
-        title[n] = prefix[n];
-        n++;
-    }
-    while (label[i] && n + 1 < MAX_TITLE)
-        title[n++] = label[i++];
-    title[n] = '\0';
-    s_copy(sub, sizeof sub, selection_matches(id) ? "Current" : "Select OS");
-    if (!ms->title_obj[row] || !s_eq(ms->title_txt[row], title)) {
-        void *s = g_new_str ? g_new_str(title) : NULL;
-        if (s) {
-            ms->title_obj[row] = s;
-            s_copy(ms->title_txt[row], sizeof ms->title_txt[row], title);
-        }
-    }
-    if (!ms->sub_obj[row] || !s_eq(ms->sub_txt[row], sub)) {
-        void *s = g_new_str ? g_new_str(sub) : NULL;
-        if (s) {
-            ms->sub_obj[row] = s;
-            s_copy(ms->sub_txt[row], sizeof ms->sub_txt[row], sub);
-        }
-    }
+    (void)ds;
+    return 0;
 }
 
 static void menu_action(void *obj);
 
-static int prepare_items(menu_state_t *ms, void *ds)
+static int build_row(menu_state_t *ms, int row, const char *id,
+                     const char *title_text, const char *sub_text,
+                     const void *tmpl)
 {
-    int n, rows, i;
-    void *tmpl;
-    unsigned long *tp;
-    ms->prepared = 0;
-    if (!g_new_str || !ms->orig_size || !ms->orig_at)
+    const unsigned long *tp = (const unsigned long *)tmpl;
+    unsigned long *act, *item;
+    void *title, *sub;
+    if (row < 0 || row >= MAX_ROWS || !tmpl || !g_new_str)
         return 0;
-    n = ms->orig_size(ds);
-    if (n < 1)
+    /* Create the strings in this Reload frame and hand them straight to
+     * AddItemFromData; EW's GC owns unshared strings, so never cache them
+     * and never leave one unrooted across another allocation. */
+    if (!title_text || !title_text[0] || !sub_text || !sub_text[0])
         return 0;
-    tmpl = ms->orig_at(ds, 0);
-    if (!tmpl)
+    title = g_new_str(title_text);
+    if (!title)
         return 0;
-#ifdef N3_ODJI_MENU_TEST
-    scan_entries();
-    read_selection();
-#else
-    g_scan_ready = 0;
-    g_selection_ready = 0;
-    scan_entries();
-    read_selection();
-#endif
-    rows = 1 + g_nentries;
-    if (rows > MAX_ROWS)
-        rows = MAX_ROWS;
-    tp = (unsigned long *)tmpl;
-    for (i = 0; i < rows; i++) {
-        const char *id = i == 0 ? "stock" : g_entries[i - 1].id;
-        const char *label = i == 0 ? "Stock" : g_entries[i - 1].label;
-        unsigned long *act = (unsigned long *)ms->acts[i];
-        unsigned long *item = (unsigned long *)ms->items[i];
-        if (tp[4])
-            m_copy(ms->acts[i], (const void *)tp[4], sizeof ms->acts[i]);
-        else
-            m_zero(ms->acts[i], sizeof ms->acts[i]);
-        act[4] = (unsigned long)&ms->markers[i];
-        act[5] = (unsigned long)menu_action;
-        ms->markers[i] = i;
-        m_copy(ms->items[i], tmpl, sizeof ms->items[i]);
-        item[4] = (unsigned long)ms->acts[i];
-        if (tp[5])
-            item[5] = tp[5];
-        prepare_row_title(ms, i, id, label);
-        if (!ms->title_obj[i] || !ms->sub_obj[i])
-            return 0;
-        item[16] = (unsigned long)ms->title_obj[i];
-        item[17] = (unsigned long)ms->sub_obj[i];
-        s_copy(ms->ids[i], sizeof ms->ids[i], id);
-        s_copy(ms->labels[i], sizeof ms->labels[i], label);
-    }
-    ms->rows = rows;
-    ms->prepared = 1;
-    if (!ms->logged_ok) {
-        log_value("menu rows=", rows);
-        ms->logged_ok = 1;
-    }
+    sub = g_new_str(sub_text);
+    if (!sub)
+        return 0;
+    act = (unsigned long *)ms->acts[row];
+    item = (unsigned long *)ms->items[row];
+    m_zero(ms->acts[row], sizeof ms->acts[row]);
+    if (tp[4])
+        m_copy(ms->acts[row], (const void *)tp[4], sizeof ms->acts[row]);
+    act[4] = (unsigned long)&ms->markers[row][0];
+    act[5] = (unsigned long)menu_action;
+    act[6] = (unsigned long)sub;
+    m_zero(ms->items[row], sizeof ms->items[row]);
+    m_copy(ms->items[row], tmpl, sizeof ms->items[row]);
+    item[4] = (unsigned long)ms->acts[row];
+    /* Keep no icon pointer: extra items sharing the template bitmap or a
+     * hand-built ResourcesBitmap corrupt EW's GC reclaim walk. */
+    item[5] = 0;
+    item[10] = item[11] = item[12] = 0; /* no enable outlet */
+    item[16] = (unsigned long)title;
+    item[17] = (unsigned long)sub;
+    ms->markers[row][0] = (unsigned long)row;
+    ms->markers[row][1] = 1; /* EW GC skips non-heap slot objects whose +8 is nonzero */
+    ms->markers[row][2] = 1;
+    ms->markers[row][3] = 1;
+    s_copy(ms->ids[row], sizeof ms->ids[row], id);
+    s_copy(ms->labels[row], sizeof ms->labels[row], title_text);
     return 1;
 }
 
-static int wrap_ds(menu_state_t *ms, void *ds)
+static int inject_menu(menu_state_t *ms, void *self)
 {
-    void **v;
-    int i;
+    void *ds, *now, *tmpl;
+    void **real;
+    int cnt, rows = 0, i;
+    ms->rows = 0;
+    if (!g_orig_reload || !g_new_str || !g_add_item || !ms || !self)
+        return 0;
+    ds = *(void **)((char *)self + DS_OFFSET);
     if (!ds)
         return 0;
-    v = *(void ***)ds;
-    if (!v || !v[DS_SIZE] || !v[DS_AT])
+    real = *(void ***)ds;
+    if (!real || !real[DS_SIZE] || !real[DS_AT])
         return 0;
     ms->ds = ds;
-    ms->orig_size = (fn_size)v[DS_SIZE];
-    ms->orig_at = (fn_at)v[DS_AT];
-    for (i = 0; i < 32; i++)
-        ms->ds_vmt[i] = v[i];
-    ms->ds_vmt[DS_SIZE] = (void *)wrap_size;
-    ms->ds_vmt[DS_AT] = (void *)wrap_at;
-    *(void ***)ds = ms->ds_vmt;
-    ms->wrapped = 1;
-    ms->prepared = 0;
+    ms->orig_size = (unsigned long)real[DS_SIZE];
+    ms->orig_at = (unsigned long)real[DS_AT];
+
+    /* Run the stock Reload on a zero-count view: it clears the list and adds
+     * nothing. We then add our rows and (on the main page) the stock rows
+     * explicitly, with fresh strings and cleared enable outlets. */
+    m_copy(g_fake_ds_vmt, real, sizeof g_fake_ds_vmt);
+    g_fake_ds_vmt[DS_SIZE] = (void *)zero_count;
+    *(void ***)ds = g_fake_ds_vmt;
+    g_orig_reload(self);
+    *(void ***)ds = real;
+
+    now = *(void **)((char *)self + DS_OFFSET);
+    if (!now)
+        return 1;
+    ds = now;
+    real = *(void ***)ds;
+    if (!real || !real[DS_SIZE] || !real[DS_AT])
+        return 1;
+    ms->ds = ds;
+    ms->orig_size = (unsigned long)real[DS_SIZE];
+    ms->orig_at = (unsigned long)real[DS_AT];
+    cnt = ((fn_size)ms->orig_size)(ds);
+    if (cnt < 1)
+        return 1;
+    tmpl = ((fn_at)ms->orig_at)(ds, 0);
+    if (!tmpl)
+        return 1;
+    if (ms->page == 0) {
+        if (build_row(ms, rows, "odji", "ODJI", "OS menu", tmpl)) {
+            g_add_item(self, ms->items[rows]);
+            rows++;
+        }
+    } else {
+        if (build_row(ms, rows, "__back", "Back", "Main menu", tmpl)) {
+            g_add_item(self, ms->items[rows]);
+            rows++;
+        }
+        g_scan_ready = 0;
+        g_selection_ready = 0;
+        scan_entries();
+        read_selection();
+        if (build_row(ms, rows, "stock", "Stock",
+                      selection_matches("stock") ? "Current" : "Select OS", tmpl)) {
+            g_add_item(self, ms->items[rows]);
+            rows++;
+        }
+        for (i = 0; i < g_nentries && rows < MAX_ROWS; i++) {
+            if (build_row(ms, rows, g_entries[i].id, g_entries[i].label,
+                          selection_matches(g_entries[i].id) ? "Current" : "Select OS", tmpl)) {
+                g_add_item(self, ms->items[rows]);
+                rows++;
+            }
+        }
+    }
+    if (!rows) {
+        if (!ms->logged_fail) {
+            log_line("prepare failed");
+            ms->logged_fail = 1;
+        }
+    } else if (!ms->logged_ok) {
+        log_value("menu rows=", rows);
+        ms->logged_ok = 1;
+    }
+    ms->rows = rows;
+    if (ms->page == 0) {
+        for (i = 0; i < cnt; i++) {
+            void *it = ((fn_at)ms->orig_at)(ds, i);
+            if (it)
+                g_add_item(self, it);
+        }
+    }
+    if (g_set_noi)
+        g_set_noi(self, 0);
+    {
+        void **v = *(void ***)self;
+        if (v && v[SLOT_POST])
+            ((fn_voidp)v[SLOT_POST])(self);
+    }
     return 1;
 }
 
 static void hook_reload(void *self)
 {
-    menu_state_t *ms = state_for_self(self);
-    void *ds = NULL;
-    int prepared = 0;
-    if (ms && !ms->logged_reload) {
+    menu_state_t *ms = state_for_self(self, 1);
+    if (!ms) {
+        if (g_orig_reload)
+            g_orig_reload(self);
+        return;
+    }
+    if (!ms->logged_reload) {
         log_line("reload hook");
         ms->logged_reload = 1;
     }
-    if (ms)
-        ds = *(void **)((char *)self + DS_OFFSET);
-    if (ms && ds) {
-        if (!ms->wrapped || ms->ds != ds)
-            wrap_ds(ms, ds);
-        if (ms->wrapped && ms->ds == ds)
-            prepared = prepare_items(ms, ds);
-    }
-    if (ms && !prepared && !ms->logged_fail) {
-        log_line("prepare failed");
-        ms->logged_fail = 1;
-    }
-    if (g_orig_reload)
+    if (!inject_menu(ms, self) && g_orig_reload)
         g_orig_reload(self);
-    if (ms && ms->wrapped && ms->prepared) {
-        if (g_set_noi)
-            g_set_noi(self, 0);
-        {
-            void **v = *(void ***)self;
-            if (v && v[SLOT_POST])
-                ((fn_voidp)v[SLOT_POST])(self);
-        }
-    }
 }
 
 static void hook_dismiss(void *self)
 {
+    menu_state_t *ms = state_for_self(self, 0);
+    if (ms && ms->page == 1)
+        ms->page = 0;
     if (g_orig_dismiss)
         g_orig_dismiss(self);
+}
+
+static void deferred_switch(void *slot_obj, void *arg)
+{
+    menu_state_t *ms = (menu_state_t *)slot_obj;
+    int page = (int)(unsigned long)arg;
+    if (!ms || !ms->self)
+        return;
+    ms->page = page;
+    log_line(page ? "page selector" : "page main");
+    if (!inject_menu(ms, ms->self) && g_orig_reload)
+        g_orig_reload(ms->self);
+}
+
+static void schedule_page(menu_state_t *ms, int page)
+{
+    if (!g_post_signal) {
+        log_line("defer unavailable");
+        return;
+    }
+    /* Never rebuild the list inside an item's activation callback: the stock
+     * Reload destroys the item whose callback is still on the stack. */
+    g_post_signal(ms, (void *)deferred_switch, (void *)(unsigned long)page);
 }
 
 static void menu_action(void *obj)
@@ -1007,12 +1033,13 @@ static void menu_action(void *obj)
     int mi, row, i;
     menu_state_t *found = NULL;
     int found_row = -1;
-    for (mi = 0; mi < MAX_MENUS && !found; mi++) {
+    char id[MAX_ID + 1];
+    for (mi = 0; mi < 2 && !found; mi++) {
         menu_state_t *ms = &g_menus[mi];
-        if (!ms->self)
+        if (!ms->self || !ms->rows)
             continue;
         for (i = 0; i < ms->rows; i++) {
-            if (obj == (void *)&ms->markers[i]) {
+            if (obj == (void *)&ms->markers[i][0]) {
                 found = ms;
                 found_row = i;
                 break;
@@ -1024,11 +1051,21 @@ static void menu_action(void *obj)
     row = found_row;
     if (!found->ids[row][0])
         return;
+    s_copy(id, sizeof id, found->ids[row]);
     log_line("action");
-    if (write_selection(found->ids[row])) {
-        if (s_eq(found->ids[row], "stock"))
+    if (s_eq(id, "odji")) {
+        schedule_page(found, 1);
+        return;
+    }
+    if (s_eq(id, "__back")) {
+        schedule_page(found, 0);
+        return;
+    }
+    if (write_selection(id)) {
+        if (s_eq(id, "stock")) {
             log_line("selected stock");
-        else {
+            schedule_page(found, 0);
+        } else {
             log_line("selected custom OS; rebooting");
             do_reboot();
         }
@@ -1075,28 +1112,48 @@ static int patch_menu(void *vmt, int *patched)
     return 0;
 }
 
-static void *lookup_symbol(void *handle, const char *name)
+static void *lookup_handle(const char *path, const char *name)
 {
-    void *p = handle ? dlsym(handle, name) : NULL;
-    if (!p)
-        p = dlsym(RTLD_DEFAULT_HANDLE, name);
-    return p;
+    void *h = dlopen(path, RTLD_NOW | RTLD_NOLOAD);
+    if (!h)
+        return NULL;
+    return dlsym(h, name);
+}
+
+static void *lookup_symbol_any(const char *name)
+{
+    static const char *const libs[] = {
+        "/system/lib64/libew_gls.so",
+        "/system/lib64/libewrte_gfx_soft.11.00.so",
+        "/system/lib64/libewplatform_unity.so",
+        "libew_gls.so",
+        "libewrte_gfx_soft.11.00.so",
+        "libewplatform_unity.so",
+    };
+    int i;
+    void *p = dlsym(RTLD_DEFAULT_HANDLE, name);
+    if (p)
+        return p;
+    for (i = 0; i < (int)(sizeof libs / sizeof libs[0]); i++) {
+        p = lookup_handle(libs[i], name);
+        if (p)
+            return p;
+    }
+    return NULL;
 }
 
 static int resolve_ew(void)
 {
-    void *handle;
     void *reload;
     void *info[4];
     if (!g_dladdr)
         return 0;
-    handle = dlopen("/system/lib64/libew_gls.so", RTLD_NOW | RTLD_NOLOAD);
-    if (!handle)
-        handle = dlopen("libew_gls.so", RTLD_NOW | RTLD_NOLOAD);
-    g_new_str = (fn_newstr)lookup_symbol(handle, "EwNewStringAnsi");
-    g_set_noi = (fn_setnoi)lookup_symbol(handle, "CoreVerticalList_OnSetNoOfItems");
-    reload = lookup_symbol(handle, "MxBindableAbstractMenu_Reload");
-    if (!g_new_str || !g_set_noi || !reload)
+    g_new_str = (fn_newstr)lookup_symbol_any("EwNewStringAnsi");
+    g_set_noi = (fn_setnoi)lookup_symbol_any("CoreVerticalList_OnSetNoOfItems");
+    g_add_item = (fn_additem)lookup_symbol_any("MxBindableAbstractMenu_AddItemFromData");
+    g_post_signal = (fn_postsignal)lookup_symbol_any("EwPostSignal");
+    reload = lookup_symbol_any("MxBindableAbstractMenu_Reload");
+    if (!g_new_str || !g_set_noi || !g_add_item || !g_post_signal || !reload)
         return 0;
     info[0] = info[1] = info[2] = info[3] = NULL;
     if (g_dladdr(reload, info) == 0 || !info[1])
@@ -1107,15 +1164,10 @@ static int resolve_ew(void)
 
 static void refresh_vmts(void)
 {
-    void *m, *o;
     if (!g_ew_base)
         return;
-    m = *(void **)((char *)g_ew_base + GOT_MAIN);
-    o = *(void **)((char *)g_ew_base + GOT_MORE);
-    if (m)
-        g_main_vmt = m;
-    if (o)
-        g_more_vmt = o;
+    if (!g_main_vmt)
+        g_main_vmt = *(void **)((char *)g_ew_base + GOT_MAIN);
 }
 
 static void *late_thread(void *arg)
@@ -1124,16 +1176,14 @@ static void *late_thread(void *arg)
     (void)arg;
     for (i = 0; i < 160; i++) {
         sys_sleep_ms(250);
-        if (!g_ew_base || !g_new_str || !g_set_noi) {
+        if (!g_ew_base || !g_new_str || !g_set_noi || !g_add_item || !g_post_signal) {
             if (!resolve_ew())
                 continue;
         }
         refresh_vmts();
         if (g_main_vmt && ((void **)g_main_vmt)[SLOT_RELOAD])
             patch_menu(g_main_vmt, &g_patched_main);
-        if (g_more_vmt && ((void **)g_more_vmt)[SLOT_RELOAD])
-            patch_menu(g_more_vmt, &g_patched_more);
-        if (g_patched_main && (g_patched_more || !g_more_vmt)) {
+        if (g_patched_main) {
             log_line("stock menu patched");
             return NULL;
         }
@@ -1185,8 +1235,10 @@ void n3_odji_test_reset(void)
     g_test_reboots = 0;
     g_new_str = NULL;
     g_set_noi = NULL;
+    g_post_signal = NULL;
     g_orig_reload = NULL;
     g_orig_dismiss = NULL;
+    g_menus[0].self = (void *)1;
 }
 
 void n3_odji_test_set_entries(const char *const *ids, const char *const *labels, int n)
@@ -1214,66 +1266,34 @@ void n3_odji_test_set_newstr(void *f)
     g_new_str = (fn_newstr)f;
 }
 
-int n3_odji_test_prepare(int menu_idx, void *ds, void *self, void *orig_size, void *orig_at)
+int n3_odji_test_build_row(int menu_idx, int row, const char *id,
+                           const char *title, const char *sub, const void *tmpl)
 {
-    menu_state_t *ms;
-    if (menu_idx < 0 || menu_idx >= MAX_MENUS)
+    if (menu_idx < 0 || menu_idx >= 2)
         return 0;
-    ms = &g_menus[menu_idx];
-    m_zero(ms, sizeof *ms);
-    ms->self = self;
-    ms->ds = ds;
-    ms->orig_size = (fn_size)orig_size;
-    ms->orig_at = (fn_at)orig_at;
-    ms->wrapped = 1;
-    return prepare_items(ms, ds);
-}
-
-int n3_odji_test_wrap_size(int menu_idx, void *ds)
-{
-    (void)menu_idx;
-    return wrap_size(ds);
-}
-
-void *n3_odji_test_wrap_at(int menu_idx, void *ds, int index)
-{
-    (void)menu_idx;
-    return wrap_at(ds, index);
+    return build_row(&g_menus[menu_idx], row, id, title, sub, tmpl);
 }
 
 const char *n3_odji_test_row_id(int menu_idx, int row)
 {
-    if (menu_idx < 0 || menu_idx >= MAX_MENUS || row < 0 || row >= g_menus[menu_idx].rows)
+    if (menu_idx < 0 || menu_idx >= 2 || row < 0 || row >= MAX_ROWS)
         return NULL;
     return g_menus[menu_idx].ids[row];
 }
 
-const char *n3_odji_test_row_title(int menu_idx, int row)
-{
-    if (menu_idx < 0 || menu_idx >= MAX_MENUS || row < 0 || row >= g_menus[menu_idx].rows)
-        return NULL;
-    return g_menus[menu_idx].title_txt[row];
-}
-
-const char *n3_odji_test_row_sub(int menu_idx, int row)
-{
-    if (menu_idx < 0 || menu_idx >= MAX_MENUS || row < 0 || row >= g_menus[menu_idx].rows)
-        return NULL;
-    return g_menus[menu_idx].sub_txt[row];
-}
-
 void *n3_odji_test_item(int menu_idx, int row)
 {
-    if (menu_idx < 0 || menu_idx >= MAX_MENUS || row < 0 || row >= g_menus[menu_idx].rows)
+    if (menu_idx < 0 || menu_idx >= 2 || row < 0 || row >= MAX_ROWS)
         return NULL;
     return g_menus[menu_idx].items[row];
 }
 
 int n3_odji_test_action(int menu_idx, int row)
 {
-    if (menu_idx < 0 || menu_idx >= MAX_MENUS || row < 0 || row >= g_menus[menu_idx].rows)
+    if (menu_idx < 0 || menu_idx >= 2 || row < 0 || row >= MAX_ROWS)
         return 0;
-    menu_action((void *)&g_menus[menu_idx].markers[row]);
+    g_menus[menu_idx].rows = row + 1;
+    menu_action((void *)&g_menus[menu_idx].markers[row][0]);
     return 1;
 }
 

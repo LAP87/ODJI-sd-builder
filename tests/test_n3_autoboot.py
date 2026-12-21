@@ -240,6 +240,7 @@ esac
         env["N3SD_TEST_PATH"] = f"{env_paths['bin']}:/usr/bin:/bin"
         env["N3SD_LOG"] = str(env_paths["log"])
         env["N3SD_SETTLE_SECS"] = "0"
+        env["N3SD_REARM_SECS"] = "0"
         return subprocess.run(
             ["/bin/sh", str(env_paths["script"])],
             env=env,
@@ -259,6 +260,10 @@ esac
             self.assertNotIn("kexec -p", text)
             self.assertNotIn("--load-panic", text)
             self.assertNotIn("ro.boot.init_rc", text)
+            self.assertLess(
+                text.index('sleep "${N3SD_REARM_SECS:-1}"'),
+                text.index("if ! trigger_plant;"),
+            )
 
     def test_happy_path_early_devtmpfs_and_dev_block(self) -> None:
         for style in ("early", "block"):

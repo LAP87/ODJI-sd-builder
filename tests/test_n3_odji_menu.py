@@ -70,7 +70,14 @@ class N3OdjiMenuOptionTests(unittest.TestCase):
         self.assertIn("N3_ODJI_MENU=1", src)
         self.assertIn("ro.build.version.incremental=", src)
         self.assertIn("GOT_MAIN 0x6316bf0UL", src)
-        self.assertIn("GOT_MORE 0x6319460UL", src)
+        self.assertNotIn("GOT_MORE", src)
+        self.assertIn("MxBindableAbstractMenu_AddItemFromData", src)
+        self.assertIn("EwNewStringAnsi", src)
+        self.assertIn("EwPostSignal", src)
+        self.assertIn("deferred_switch", src)
+        self.assertIn("zero_count", src)
+        self.assertNotIn("wrap_size", src)
+        self.assertNotIn("wrap_at", src)
         self.assertIn("#define O_DIRECTORY 040000L", src)
         self.assertIn("#define O_NOFOLLOW 0100000L", src)
         self.assertIn("/data/n3/os.d", src)
@@ -86,6 +93,7 @@ class N3OdjiMenuOptionTests(unittest.TestCase):
         lower = src.lower()
         for token in ("tinkerglass", "raven"):
             self.assertNotIn(token, lower)
+        self.assertIn("sync", SELECT_SH.read_text(encoding="utf-8"))
         for script in (HANDOFF_SH, SELECT_SH):
             text = script.read_text(encoding="utf-8")
             self.assertNotIn("tinkerglass", text.lower())
