@@ -76,6 +76,31 @@ N3 SD payloads default to SELinux **Permissive** for modding/developer access
 `--option selinux=enforcing` for a stock-parity release payload. See
 [`docs/OVERLAY.md`](docs/OVERLAY.md).
 
+### N3 build options
+
+N3 bootargs are always emitted in the clean set: no `initcall_debug`, no broad
+`lsm=` list, and no device identifiers (`chip_sn`, `board_sn`, `production_sn`,
+`wifi_key`); `security=selinux` and the selected SELinux mode remain. Nothing
+needs to be sanitized after the build.
+
+Additional `--option KEY=VALUE` flag for `n3-29024`:
+
+- `--option autoboot=1`: in addition to the payload, emit a persistent
+  auto-boot bundle under `out/autoboot/`:
+  - `n3sd.so` → flat `/vendor/n3sd.so` (preload for the stock
+    `dji_glasses` carrier service)
+  - `n3sd_boot.rc` → flat `/vendor/n3sd_boot.rc` (loaded from RAM by
+    `ctl.loadrc`)
+  - `n3sd_autoboot.sh` → flat `/vendor/n3sd_autoboot.sh` (waits for stock
+    userspace to settle, verifies the card payload, stops stock clients,
+    unmounts `sdcard0`, does one-shot `kexec -c -e`, re-arms the trigger)
+  - `trigger/upgrade_info` and `trigger/UP_INFO_BLK_UP_TEST_SAVED_CMD` →
+    `/cache/upgrade_test/` saved-command trigger
+  The option is off by default and never changes `/vendor/default.prop` or
+  `/system`; the generated manifest records the exact files and trigger
+  command. The bundle is host output only (it is not written to a device by
+  `build`).
+
 The CLI is the primary interface. Output is human-readable by default and
 machine-readable with `--json`.
 

@@ -26,7 +26,12 @@ from .configs import resolve_custom_os_options
 from .constants import build_n3_profile
 from .fdt import build_sd_dtb, extract_forwarded_bootargs, parse_fdt
 from .kallsyms import decode_kallsyms
-from .payload import build_payload, resolve_root_uuid_and_attempt, resolve_selinux_mode
+from .payload import (
+    build_payload,
+    resolve_autoboot_option,
+    resolve_root_uuid_and_attempt,
+    resolve_selinux_mode,
+)
 from .stock import StockPaths, load_stock, resolve_stock
 
 _BOOL_TOKENS = {"", "0", "false", "no", "off", "none", "1", "true", "yes", "on"}
@@ -134,6 +139,7 @@ class N3Plugin:
         try:
             root_uuid, attempt = resolve_root_uuid_and_attempt(profile.data, options)
             selinux_mode = resolve_selinux_mode(options, profile.data)
+            autoboot_enabled = resolve_autoboot_option(options)
             custom_os_hook = resolve_custom_os_options(options, profile.data)
             validated_overlay = _validate_requested_overlay(options, profile.data)
         except (ValueError, FileNotFoundError) as exc:
@@ -160,6 +166,18 @@ class N3Plugin:
                 5, f"compile generic custom-OS preload {preload_output} with Zig"
             )
             hook_plan = {**custom_os_hook, "preload_output": preload_output}
+        autoboot_plan = None
+        if autoboot_enabled:
+            autoboot_outputs = [
+                "autoboot/n3sd.so", "autoboot/n3sd_boot.rc",
+                "autoboot/n3sd_autoboot.sh",
+                "autoboot/trigger/upgrade_info",
+                "autoboot/trigger/UP_INFO_BLK_UP_TEST_SAVED_CMD",
+            ]
+            outputs.extend(autoboot_outputs)
+            steps.insert(5, "compile persistent autoboot preload n3sd.so with Zig")
+            steps.insert(6, "render /vendor autoboot rc/script and /cache trigger files")
+            autoboot_plan = {"mode": "cache-trigger", "outputs": autoboot_outputs}
         result = {
             "profile": profile.id,
             "plugin": self.name,
@@ -168,6 +186,7 @@ class N3Plugin:
             "root_uuid": str(root_uuid),
             "attempt": attempt,
             "selinux": selinux_mode,
+            "autoboot": autoboot_plan,
             "custom_os_hook": hook_plan,
             "kernel_release": build_profile.kernel_release,
             "subtree": build_profile.subtree_path,

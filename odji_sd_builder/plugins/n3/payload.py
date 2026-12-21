@@ -41,6 +41,43 @@ TEMPLATES_DIR = PACKAGE_DIR / "templates"
 PLACEHOLDER_UUID = UUID("6e33524f-4f54-4430-8000-000000002902")
 EXPECTED_PARITY_SHA256 = "b8a9e5952c38238a22970b736d7fbdcfb2ff2ea55a5018b30a9fe4101793ce02"
 SELINUX_MODES = ("permissive", "enforcing")
+AUTOBOOT_TRIGGER_PAYLOAD = (
+    "/system/bin/setprop ctl.loadrc /vendor/n3sd_boot.rc; "
+    "/system/bin/setprop dji.n3sd.boot 1; : upgrade_test"
+)
+DROPPED_FORWARDED_BOOTARG_PREFIXES = (
+    "chip_sn=", "board_sn=", "production_sn=", "wifi_key=",
+)
+AUTOBOOT_NOTE = "stock /cache/upgrade_test trigger; no default.prop change"
+
+
+def _parse_bool_option(value: object, label: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in {"1", "true", "yes", "on"}:
+            return True
+        if low in {"", "0", "false", "no", "off", "none"}:
+            return False
+    raise ValueError(f"{label} option must be a boolean")
+
+
+def filter_forwarded_bootargs(forwarded: list[str]) -> list[str]:
+    """Keep only relevant, non-identifying hardware tokens from stock bootargs."""
+    return [
+        token for token in forwarded
+        if not token.startswith(DROPPED_FORWARDED_BOOTARG_PREFIXES)
+    ]
+
+
+def resolve_autoboot_option(options: dict) -> bool:
+    """Return whether the optional N3 persistent cache-trigger autoboot bundle is built."""
+    if "autoboot" not in options:
+        return False
+    return _parse_bool_option(options["autoboot"], "autoboot")
 
 
 def resolve_selinux_mode(options: dict, profile_data: dict | None = None) -> str:
@@ -66,7 +103,7 @@ def resolve_selinux_mode(options: dict, profile_data: dict | None = None) -> str
 def build_n3_bootargs(attempt: str, forwarded: list[str], selinux_mode: str) -> str:
     if selinux_mode not in SELINUX_MODES:
         raise ValueError(f"invalid selinux mode: {selinux_mode!r}")
-    selinux_tokens = ["lsm=lockdown,yama,loadpin,safesetid,integrity,selinux"]
+    selinux_tokens = []
     if selinux_mode == "enforcing":
         selinux_tokens.append("enforcing=1")
     selinux_tokens += [
@@ -82,7 +119,6 @@ def build_n3_bootargs(attempt: str, forwarded: list[str], selinux_mode: str) -> 
         "rdinit=/init",
         "maxcpus=4",
         "loglevel=8",
-        "initcall_debug",
         f"n3_attempt={attempt}",
         "initcall_blacklist=kpanic_init,dji_minidump_init",
         *selinux_tokens,
@@ -90,7 +126,7 @@ def build_n3_bootargs(attempt: str, forwarded: list[str], selinux_mode: str) -> 
         "panic=3",
         "splashboot=zv900",
         "androidboot.hardware=e3t",
-        *forwarded,
+        *filter_forwarded_bootargs(forwarded),
     ])
 
 
@@ -118,6 +154,29 @@ def _compile_static(zig: Path, source: Path, output: Path, work_dir: Path) -> by
     os.environ.setdefault("ZIG_LOCAL_CACHE_DIR", str(work_dir / "zig-local"))
     os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR", str(work_dir / "zig-global"))
     return compile_static_aarch64(zig, source, output)
+
+
+def _compile_autoboot_preload(zig: Path, output: Path, work_dir: Path) -> bytes:
+    os.environ.setdefault("ZIG_LOCAL_CACHE_DIR", str(work_dir / "zig-local"))
+    os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR", str(work_dir / "zig-global"))
+    data = compile_shared_aarch64(
+        zig, TEMPLATES_DIR / "n3_autoboot.c", output,
+        soname=output.name,
+    )
+    with output.open("rb") as handle:
+        elf = ELFFile(handle)
+        if elf.header["e_machine"] != "EM_AARCH64" or elf.header["e_type"] != "ET_DYN":
+            raise ValueError(f"{output.name} is not an AArch64 shared library")
+        init_array = elf.get_section_by_name(".init_array")
+        if init_array is None or init_array["sh_size"] == 0:
+            raise ValueError(f"{output.name} is missing its constructor")
+        for segment in elf.iter_segments():
+            if segment["p_type"] == "PT_LOAD" and (segment["p_flags"] & 0x3) == 0x3:
+                raise ValueError(f"{output.name} violates W^X (writable+executable segment)")
+    if not data.startswith(b"\x7fELF"):
+        raise ValueError(f"{output.name} is not an ELF binary")
+    output.chmod(0o644)
+    return data
 
 
 def _compile_custom_os_preload(zig: Path, output: Path, work_dir: Path) -> bytes:
@@ -175,6 +234,7 @@ def build_payload(
     zig = find_zig(options.get("zig"))
     root_uuid, attempt = resolve_root_uuid_and_attempt(profile_data, options)
     selinux_mode = resolve_selinux_mode(options, profile_data)
+    autoboot_enabled = resolve_autoboot_option(options)
     custom_os_hook = configs.resolve_custom_os_options(options, profile_data)
 
     warm = paths.warm_kernel.read_bytes()
@@ -207,8 +267,8 @@ def build_payload(
     image_path.write_bytes(image)
 
     # 3. Bootargs + DTB (only /chosen and eMMC node change).
-    forwarded = extract_forwarded_bootargs(stock_fdt)
-    forwarded_keys = {token.split("=", 1)[0] for token in forwarded}
+    forwarded_all = extract_forwarded_bootargs(stock_fdt)
+    forwarded_keys = {token.split("=", 1)[0] for token in forwarded_all}
     missing_required = [
         key for key in profile_data.get("required_bootargs", ()) if key not in forwarded_keys
     ]
@@ -216,6 +276,7 @@ def build_payload(
         raise ValueError(
             f"stock FDT /chosen/bootargs lacks required bootargs: {', '.join(missing_required)}"
         )
+    forwarded = filter_forwarded_bootargs(forwarded_all)
     bootargs = build_n3_bootargs(attempt, forwarded, selinux_mode)
     dtb, dtb_rep = build_sd_dtb(stock_fdt, bootargs, profile=build_profile)
     staged = parse_fdt(dtb)
@@ -342,6 +403,88 @@ def build_payload(
     if "vendor/firmware/iris" in parsed:
         raise ValueError("unexpected G3 iris firmware member in N3 initramfs")
 
+    autoboot_manifest = None
+    autoboot_file_specs = {}
+    if autoboot_enabled:
+        autoboot_dir = out_dir / "autoboot"
+        trigger_dir = autoboot_dir / "trigger"
+        trigger_dir.mkdir(parents=True, exist_ok=True)
+        so_path = autoboot_dir / "n3sd.so"
+        so_bytes = _compile_autoboot_preload(zig, so_path, work_dir)
+        rc_bytes = (TEMPLATES_DIR / "n3sd_boot.rc").read_bytes().replace(b"\r\n", b"\n")
+        (autoboot_dir / "n3sd_boot.rc").write_bytes(rc_bytes)
+        script_text = (TEMPLATES_DIR / "n3sd_autoboot.sh").read_text(encoding="utf-8")
+        script_text = script_text.replace("@ROOT_UUID@", str(root_uuid))
+        script_text = script_text.replace("@FIXTURE@", str(pins["fixture_id"]))
+        if "@ROOT_UUID@" in script_text or "@FIXTURE@" in script_text:
+            raise ValueError("autoboot script placeholders were not rendered")
+        script_bytes = script_text.encode("utf-8")
+        script_path = autoboot_dir / "n3sd_autoboot.sh"
+        script_path.write_bytes(script_bytes)
+        script_path.chmod(0o755)
+        trigger_payload = AUTOBOOT_TRIGGER_PAYLOAD
+        trigger_tag = f"upgrade_tag:client_saved_cmd_size\nvalue:0x{len(trigger_payload):x}\n"
+        tag_path = trigger_dir / "upgrade_info"
+        block_path = trigger_dir / "UP_INFO_BLK_UP_TEST_SAVED_CMD"
+        tag_path.write_text(trigger_tag, encoding="ascii")
+        tag_path.chmod(0o600)
+        block_path.write_text(trigger_payload, encoding="ascii")
+        block_path.chmod(0o600)
+        autoboot_manifest = {
+            "mode": "cache-trigger",
+            "root_uuid": str(root_uuid),
+            "fixture_id": pins["fixture_id"],
+            "trigger_payload": trigger_payload,
+            "trigger_tag": trigger_tag,
+            "note": AUTOBOOT_NOTE,
+            "files": {
+                "n3sd.so": {
+                    "source": "autoboot/n3sd.so",
+                    "target": "/vendor/n3sd.so",
+                    "mode": "0644",
+                    "bytes": len(so_bytes),
+                    "sha256": sha256_bytes(so_bytes),
+                },
+                "n3sd_boot.rc": {
+                    "source": "autoboot/n3sd_boot.rc",
+                    "target": "/vendor/n3sd_boot.rc",
+                    "mode": "0644",
+                    "bytes": len(rc_bytes),
+                    "sha256": sha256_bytes(rc_bytes),
+                },
+                "n3sd_autoboot.sh": {
+                    "source": "autoboot/n3sd_autoboot.sh",
+                    "target": "/vendor/n3sd_autoboot.sh",
+                    "mode": "0755",
+                    "bytes": len(script_bytes),
+                    "sha256": sha256_bytes(script_bytes),
+                },
+            },
+            "trigger_files": {
+                "upgrade_info": {
+                    "source": "autoboot/trigger/upgrade_info",
+                    "target": "/cache/upgrade_test/upgrade_info",
+                    "mode": "0600",
+                    "bytes": len(trigger_tag.encode("ascii")),
+                    "sha256": sha256_bytes(trigger_tag.encode("ascii")),
+                },
+                "UP_INFO_BLK_UP_TEST_SAVED_CMD": {
+                    "source": "autoboot/trigger/UP_INFO_BLK_UP_TEST_SAVED_CMD",
+                    "target": "/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD",
+                    "mode": "0600",
+                    "bytes": len(trigger_payload.encode("ascii")),
+                    "sha256": sha256_bytes(trigger_payload.encode("ascii")),
+                },
+            },
+        }
+        autoboot_file_specs = {
+            "autoboot/n3sd.so": so_path,
+            "autoboot/n3sd_boot.rc": autoboot_dir / "n3sd_boot.rc",
+            "autoboot/n3sd_autoboot.sh": script_path,
+            "autoboot/trigger/upgrade_info": tag_path,
+            "autoboot/trigger/UP_INFO_BLK_UP_TEST_SAVED_CMD": block_path,
+        }
+
     payload_names = ("Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid")
     (out_dir / "payload.sha256").write_text(
         "".join(f"{sha256_file(out_dir / name)}  {name}\n" for name in payload_names),
@@ -407,6 +550,8 @@ def build_payload(
             "trigger": custom_os_hook["trigger"],
             "stock_ui_fallback": "on boot arms dji.glasses_service=1 before sd_os_handoff",
         }
+    if autoboot_manifest is not None:
+        manifest["autoboot"] = autoboot_manifest
     for name in ("Image", "retail-ram.dtb", "rootfs.cpio.gz", "bootargs", "root_uuid", "sd-mount", "payload.sha256"):
         manifest["files"][name] = {
             "bytes": (out_dir / name).stat().st_size,
@@ -416,6 +561,11 @@ def build_payload(
         manifest["files"][custom_os_so_name] = {
             "bytes": (out_dir / custom_os_so_name).stat().st_size,
             "sha256": sha256_file(out_dir / custom_os_so_name),
+        }
+    for name, path in autoboot_file_specs.items():
+        manifest["files"][name] = {
+            "bytes": path.stat().st_size,
+            "sha256": sha256_file(path),
         }
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -430,6 +580,7 @@ def build_payload(
     ]
     if custom_os_hook is not None:
         checksum_names.append(custom_os_so_name)
+    checksum_names.extend(autoboot_file_specs)
     for name in checksum_names:
         lines.append(f"{sha256_file(out_dir / name)}  {name}")
     (out_dir / "checksums.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -449,6 +600,8 @@ def build_payload(
     }
     if custom_os_hook is not None:
         output_files[custom_os_so_name] = out_dir / custom_os_so_name
+    for name, path in autoboot_file_specs.items():
+        output_files[name] = path
     for name in files_cfg:
         output_files[f"configs/{name}"] = out_dir / "configs" / name
     return {"manifest": manifest, "files": output_files, "stock": stock}

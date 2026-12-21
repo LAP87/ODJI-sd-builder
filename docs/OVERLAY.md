@@ -287,6 +287,23 @@ code. Proprietary/N3-vendor binaries and AGPL-licensed custom-OS payloads
 must not be committed to this repository, and keep their original notices in
 any local bundle.
 
+### N3 build options (`--option`)
+
+- N3 bootargs are always generated clean: `initcall_debug`, the explicit
+  `lsm=lockdown,yama,loadpin,safesetid,integrity,selinux` list and forwarded
+  device identifiers (`chip_sn`, `board_sn`, `production_sn`, `wifi_key`) are
+  omitted; `security=selinux` and `androidboot.selinux=permissive|enforcing`
+  stay in place.
+- `autoboot=1` emits `out/autoboot/` (`n3sd.so`, `n3sd_boot.rc`,
+  `n3sd_autoboot.sh`, and `trigger/upgrade_info` +
+  `trigger/UP_INFO_BLK_UP_TEST_SAVED_CMD`). On a stock boot the
+  `/cache/upgrade_test` saved command loads `/vendor/n3sd_boot.rc` via
+  `ctl.loadrc`, the service preloads `/vendor/n3sd.so` into the stock
+  `dji_glasses` carrier in `dji_services`, and the script re-arms the trigger
+  and performs the one-shot kexec after verifying the card and letting stock
+  userspace settle. No `default.prop` or `/system` change is involved. This is
+  an output artifact bundle; `build` never writes it to a device.
+
 ### N3 early-init and slot-fallback notes
 
 - Early-init `devtmpfs` exposes `/dev/<part>` rather than `/dev/block/<part>`

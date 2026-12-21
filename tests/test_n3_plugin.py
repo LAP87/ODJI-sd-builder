@@ -32,6 +32,8 @@ from odji_sd_builder.plugins.n3.constants import (
 )
 from odji_sd_builder.plugins.n3.payload import (
     build_n3_bootargs,
+    filter_forwarded_bootargs,
+    resolve_autoboot_option,
     resolve_selinux_mode,
 )
 from odji_sd_builder.plugins.n3.plugin import N3Plugin, _validate_requested_overlay
@@ -113,18 +115,66 @@ class N3SelinuxModeTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 resolve_selinux_mode({"selinux": bad})
 
-    def test_bootargs_tokens_for_both_modes(self) -> None:
+    def test_bootargs_tokens_are_clean_for_both_modes(self) -> None:
         forwarded = ["mp_state=production", "wifi_key=x"]
         permissive = build_n3_bootargs("a" * 32, forwarded, "permissive")
         self.assertIn("androidboot.selinux=permissive", permissive)
+        self.assertIn("security=selinux audit=1", permissive)
         self.assertNotIn("enforcing=1", permissive)
         self.assertNotIn("androidboot.selinux=enforcing", permissive)
-        self.assertTrue(permissive.endswith("androidboot.hardware=e3t mp_state=production wifi_key=x"))
+        self.assertNotIn("initcall_debug", permissive)
+        self.assertNotIn("lsm=", permissive)
+        self.assertNotIn("wifi_key", permissive)
+        self.assertTrue(permissive.endswith("androidboot.hardware=e3t mp_state=production"))
         enforcing = build_n3_bootargs("a" * 32, forwarded, "enforcing")
         self.assertIn("enforcing=1 security=selinux audit=1 androidboot.selinux=enforcing", enforcing)
         self.assertNotIn("androidboot.selinux=permissive", enforcing)
         with self.assertRaises(ValueError):
             build_n3_bootargs("a" * 32, forwarded, "disabled")
+
+    def test_forwarded_bootargs_drop_device_identifiers(self) -> None:
+        forwarded = [
+            "mp_state=production",
+            "coherent_pool=0x100000",
+            "chip_sn=CHIP123",
+            "board_sn=BOARD123",
+            "production_sn=SN123",
+            "androidboot.hw_version=02.02.01.00",
+            "androidboot.mode=normal",
+            "fc_sn_addr=F2801000",
+            "androidboot.active=00010000",
+            "wifi_key=SECRET123",
+        ]
+        clean_forwarded = filter_forwarded_bootargs(forwarded)
+        self.assertEqual(
+            clean_forwarded,
+            [
+                "mp_state=production",
+                "coherent_pool=0x100000",
+                "androidboot.hw_version=02.02.01.00",
+                "androidboot.mode=normal",
+                "fc_sn_addr=F2801000",
+                "androidboot.active=00010000",
+            ],
+        )
+        clean = build_n3_bootargs("a" * 32, clean_forwarded, "permissive")
+        self.assertIn(
+            "maxcpus=4 loglevel=8 n3_attempt=" + "a" * 32 + " initcall_blacklist=",
+            clean,
+        )
+        self.assertNotIn("initcall_debug", clean)
+        self.assertNotIn("lsm=", clean)
+        for secret in ("chip_sn=", "board_sn=", "production_sn=", "wifi_key="):
+            self.assertNotIn(secret, clean)
+
+    def test_autoboot_option_fails_closed(self) -> None:
+        self.assertFalse(resolve_autoboot_option({}))
+        self.assertTrue(resolve_autoboot_option({"autoboot": "1"}))
+        self.assertTrue(resolve_autoboot_option({"autoboot": True}))
+        self.assertFalse(resolve_autoboot_option({"autoboot": "0"}))
+        for bad in ({"autoboot": "maybe"}, {"autoboot": 2}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                resolve_autoboot_option(bad)
 
 
 class N3UsbAndHandoffUnitTests(unittest.TestCase):
@@ -609,12 +659,22 @@ class N3CleanRoomTests(unittest.TestCase):
         ):
             self.assertTrue((N3_DIR / "asm" / name).is_file(), name)
         for name in (
-            "n3dm.c", "n3_custom_os.c", "sd_android_mount.c",
+            "n3dm.c", "n3_custom_os.c", "n3_autoboot.c", "n3sd_boot.rc",
+            "n3sd_autoboot.sh", "sd_android_mount.c",
             "sd_android_bootstrap.sh", "sd_android_early_mount.rc",
             "sd_android.fstab", "sd_android_vendor.sh", "sd_android_vold.sh",
             "partition_device.sh",
         ):
             self.assertTrue((N3_DIR / "templates" / name).is_file(), name)
+        autoboot_c = (N3_DIR / "templates" / "n3_autoboot.c").read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier: MIT", autoboot_c)
+        self.assertIn("N3_SD_AUTOBOOT", autoboot_c)
+        self.assertIn("/vendor/n3sd_autoboot.sh", autoboot_c)
+        autoboot_sh = (N3_DIR / "templates" / "n3sd_autoboot.sh").read_text(encoding="utf-8")
+        self.assertIn("@ROOT_UUID@", autoboot_sh)
+        self.assertIn("@FIXTURE@", autoboot_sh)
+        self.assertIn("kexec -c -e", autoboot_sh)
+        self.assertNotIn("kexec -p", autoboot_sh)
         carrier = (N3_DIR / "templates" / "n3_custom_os.c").read_text(encoding="utf-8")
         self.assertIn("SPDX-License-Identifier: MIT", carrier)
         self.assertIn("N3_CUSTOM_OS", carrier)

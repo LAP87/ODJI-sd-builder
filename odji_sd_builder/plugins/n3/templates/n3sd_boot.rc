@@ -1,0 +1,22 @@
+# Persistent N3 SD-OS autoboot init rc, loaded from RAM by the stock
+# /cache/upgrade_test saved-command trigger:
+#   setprop ctl.loadrc /vendor/n3sd_boot.rc
+#   setprop dji.n3sd.boot 1
+# The service starts the stock dji_services_exec binary dji_glasses with
+# /vendor/n3sd.so preloaded; the constructor execs /vendor/n3sd_autoboot.sh in
+# u:r:dji_services:s0. Stock init parsing is untouched; no default.prop or
+# /system modification is involved.
+#
+# No `class`: class_reset must not kill it, and disabled means only the
+# property below starts it.
+on property:dji.n3sd.boot=1
+    start n3sd_boot
+
+service n3sd_boot /system/bin/dji_glasses
+    user root
+    group root system input
+    disabled
+    oneshot
+    setenv PATH /system/bin:/system/xbin:/vendor/bin
+    setenv LD_PRELOAD /vendor/n3sd.so
+    setenv N3_SD_AUTOBOOT 1
