@@ -58,6 +58,7 @@ rules.
 - **G3 38460 profile (`01.00.1600`, build `38460`):** all pins were verified against live-extracted 38460 stock artifacts (including the pre-free `kernel_init.bin`); `validate-stock`, `plan`, the default `build`, and the opt-in `custom_os_hook=1` build pass at `9926392` (`90` tests).
 - **Live 38460 SD-card OS:** on 2026-12-20 a G3 build 38460 booted a second-sight-provisioned SD OS (`G3SDADB`, `G3ROOT`/`G3VENDOR`/`G3VIDEO` mounts, internal eMMC disabled, stock services running, card-present autoboot installed). That live boot used the second-sight flow, not a hook-enabled `ODJI SD Builder` custom-OS overlay.
 - **G3 custom-OS hook:** the clean-room `g3_custom_os` hook is opt-in and build/test-validated only; a live hook boot with the overlay-provided preload/handoff script remains an open validation step. See [`docs/OVERLAY.md`](docs/OVERLAY.md) for the card/overlay contract.
+- **N3 runtime SELinux option (`runtime_selinux=1`):** live-verified on 2026-12-22 on N3 fw `01.00.0900` (build `29024`) SD OS (`N3SDADB`): card-hosted `system_file`-labelled modules switched Permissive ↔ Enforcing via the loader run from `dji_services`, while a `system_data_file`-labelled control module was rejected under Enforcing. Also live-verified on a stock eMMC boot (Enforcing) using the card N3ROOT UUID-mount fallback, with the card `DISABLED` marker and SD-OS autoboot trigger used to return to SD OS. See [`docs/OVERLAY.md`](docs/OVERLAY.md).
 
 ## Quick start
 
@@ -117,6 +118,17 @@ Additional `--option KEY=VALUE` flag for `n3-29024`:
   `odji_select.sh stock reboot`). The option auto-enables the generic
   custom-OS handoff hook unless it was explicitly disabled; see
   [`docs/OVERLAY.md`](docs/OVERLAY.md).
+- `--option runtime_selinux=1`: **opt-in, host-only** N3 runtime SELinux helper
+  bundle (`runtime_selinux/`): permissive/enforcing kernel modules, the
+  `n3_selinux_dmslice` dm-linear helper, a 4 MiB labelled ext4 image and a
+  card-first `n3_selinux_load.sh` loader. The merged OpenDJI PR #92 code is
+  MIT-attributed; the builder never writes `/system` or eMMC. Copy the modules
+  and loader to `/data/n3/runtime_selinux` on N3ROOT with the modules labelled
+  `u:object_r:system_file:s0`; the loader mounts SD-card ext4 read-only and
+  loads the module from the card. `status|enable|disable` switch at runtime
+  (under Enforcing run the loader from the `dji_services` context; adb `su`
+  lacks module-load permission); a reboot (or removing the card files)
+  restores the boot-time state. See [`docs/OVERLAY.md`](docs/OVERLAY.md).
 
 The CLI is the primary interface. Output is human-readable by default and
 machine-readable with `--json`.

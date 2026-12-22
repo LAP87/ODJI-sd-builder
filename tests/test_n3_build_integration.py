@@ -520,5 +520,113 @@ class N3LocalAutobootBuildTests(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(
+    HAVE_AUTOBOOT_INPUTS,
+    "set ODJI_N3_STOCK_DIR and ODJI_ZIG to run N3 runtime SELinux bundle integration test",
+)
+class N3LocalRuntimeSelinuxBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = Path(tempfile.mkdtemp(prefix="odji-n3-runtime-selinux-test-"))
+        cls.out = cls.tmp / "out"
+        cls.work = cls.tmp / "work"
+        cls.proc = subprocess.run(
+            [
+                sys.executable, "-m", "odji_sd_builder.cli", "build",
+                "--profile", "n3-29024",
+                "--stock", ENV_STOCK,
+                "--out", str(cls.out),
+                "--work", str(cls.work),
+                "--root-uuid", VALIDATED_ROOT_UUID,
+                "--zig", ENV_ZIG,
+                "--option", "verify_parity=0",
+                "--option", "runtime_selinux=1",
+                "--json",
+            ],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_runtime_selinux_artifacts_elf_labels_and_manifest(self) -> None:
+        self.assertEqual(
+            self.proc.returncode, 0,
+            f"build failed\nstdout:\n{self.proc.stdout}\nstderr:\n{self.proc.stderr}",
+        )
+        directory = self.out / "runtime_selinux"
+        permissive = directory / "n3_selinux_permissive.ko"
+        enforcing = directory / "n3_selinux_enforcing.ko"
+        dmslice = directory / "n3_selinux_dmslice"
+        image = directory / "n3_selinux.img"
+        loader = directory / "n3_selinux_load.sh"
+        for path in (permissive, enforcing, dmslice, image, loader):
+            self.assertTrue(path.is_file(), str(path))
+        self.assertEqual(permissive.stat().st_size, enforcing.stat().st_size)
+        self.assertNotEqual(_sha256(permissive), _sha256(enforcing))
+        for path in (permissive, enforcing):
+            with path.open("rb") as handle:
+                elf = ELFFile(handle)
+                self.assertEqual(elf.header["e_machine"], "EM_AARCH64")
+                self.assertEqual(elf.header["e_type"], "ET_REL")
+                self.assertIsNotNone(elf.get_section_by_name(".gnu.linkonce.this_module"))
+                plt = elf.get_section_by_name(".plt")
+                self.assertIsNotNone(plt)
+                self.assertEqual(plt["sh_type"], "SHT_NOBITS")
+                self.assertEqual(int(plt["sh_flags"]) & 0x7, 0x3)
+                self.assertEqual(int(plt["sh_addralign"]), 1)
+                modinfo = elf.get_section_by_name(".modinfo").data()
+                self.assertIn(b"name=n3_selinux_mod\x00", modinfo)
+                self.assertIn(b"license=MIT\x00", modinfo)
+                self.assertIn(b"vermagic=", modinfo)
+        with dmslice.open("rb") as handle:
+            elf = ELFFile(handle)
+            self.assertEqual(elf.header["e_machine"], "EM_AARCH64")
+            self.assertEqual(elf.header["e_type"], "ET_EXEC")
+            self.assertFalse(any(seg["p_type"] == "PT_INTERP" for seg in elf.iter_segments()))
+        self.assertEqual(image.stat().st_size, 4 << 20)
+        loader_text = loader.read_text(encoding="utf-8")
+        for token in ("@DEVICE@", "@BUILD@", "@ROOT_UUID@", "@SUBTREE@"):
+            self.assertNotIn(token, loader_text)
+        self.assertIn(VALIDATED_ROOT_UUID, loader_text)
+        r = subprocess.run(["sh", "-n", str(loader)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        runtime = manifest["runtime_selinux"]
+        self.assertEqual(runtime["device"], "e3t_zv300")
+        self.assertEqual(runtime["build"], "29024")
+        self.assertEqual(runtime["root_uuid"], VALIDATED_ROOT_UUID)
+        self.assertEqual(runtime["module_label"], "u:object_r:system_file:s0")
+        self.assertEqual(runtime["image_label"], "n3_selinux")
+        self.assertEqual(runtime["modules"]["permissive"]["sha256"], _sha256(permissive))
+        self.assertEqual(runtime["modules"]["enforcing"]["sha256"], _sha256(enforcing))
+        self.assertEqual(runtime["loader"]["sha256"], _sha256(loader))
+        self.assertEqual(runtime["image"]["sha256"], _sha256(image))
+        self.assertFalse(runtime["safety"]["writes_system"])
+        self.assertFalse(runtime["safety"]["writes_emmc"])
+        self.assertFalse(runtime["safety"]["tcp_shell"])
+        checksums = (self.out / "checksums.sha256").read_text(encoding="utf-8")
+        for name in (
+            "runtime_selinux/n3_selinux_permissive.ko",
+            "runtime_selinux/n3_selinux_enforcing.ko",
+            "runtime_selinux/n3_selinux_dmslice",
+            "runtime_selinux/n3_selinux.img",
+            "runtime_selinux/n3_selinux_load.sh",
+        ):
+            self.assertIn(name, checksums)
+            self.assertIn(name, manifest["files"])
+        if shutil.which("mke2fs") and shutil.which("debugfs"):
+            ea = subprocess.run(
+                ["debugfs", "-R", "ea_list /n3_selinux_permissive.ko", str(image)],
+                capture_output=True, text=True, check=True,
+            ).stdout
+            self.assertIn("security.selinux", ea)
+            self.assertIn("u:object_r:system_file:s0", ea)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,6 +30,7 @@ from .fdt import (
     parse_fdt,
 )
 from .kernel_build import build_kernel_image
+from .runtime_selinux import build_runtime_selinux, output_names as runtime_selinux_output_names
 from .stock import StockPaths, load_stock
 from .zig_tools import compile_shared_aarch64, compile_static_aarch64, find_zig
 
@@ -85,6 +86,13 @@ def resolve_odji_menu_option(options: dict) -> bool:
     if "odji_menu" not in options:
         return False
     return _parse_bool_option(options["odji_menu"], "odji_menu")
+
+
+def resolve_runtime_selinux_option(options: dict) -> bool:
+    """Return whether the optional N3 runtime SELinux helper bundle is built."""
+    if "runtime_selinux" not in options:
+        return False
+    return _parse_bool_option(options["runtime_selinux"], "runtime_selinux")
 
 
 def resolve_n3_hooks(options: dict, profile_data: dict) -> tuple[dict | None, bool]:
@@ -312,6 +320,7 @@ def build_payload(
     selinux_mode = resolve_selinux_mode(options, profile_data)
     autoboot_enabled = resolve_autoboot_option(options)
     custom_os_hook, odji_menu_enabled = resolve_n3_hooks(options, profile_data)
+    runtime_selinux_enabled = resolve_runtime_selinux_option(options)
 
     warm = paths.warm_kernel.read_bytes()
     capture = paths.init_capture.read_bytes()
@@ -454,6 +463,22 @@ def build_payload(
             "odji_menu/custom_os_handoff.sh": handoff_path,
             "odji_menu/odji_select.sh": select_path,
         }
+
+    runtime_selinux_outputs: dict[str, Path] = {}
+    runtime_selinux_manifest = None
+    if runtime_selinux_enabled:
+        runtime_selinux_outputs, runtime_selinux_manifest = build_runtime_selinux(
+            zig=zig,
+            templates_dir=TEMPLATES_DIR,
+            out_dir=out_dir,
+            work_dir=work_dir,
+            stock=stock,
+            build_profile=build_profile,
+            profile_data=profile_data,
+            root_uuid=root_uuid,
+        )
+        if set(runtime_selinux_outputs) != set(runtime_selinux_output_names()):
+            raise ValueError("runtime SELinux output set mismatch")
 
     # 6. Extract open-source Alpine busybox/musl from cached/downloaded initramfs.
     alpine_entries = read_cpio_newc(_load_alpine_initramfs(paths, work_dir))
@@ -662,6 +687,8 @@ def build_payload(
         }
     if autoboot_manifest is not None:
         manifest["autoboot"] = autoboot_manifest
+    if runtime_selinux_manifest is not None:
+        manifest["runtime_selinux"] = runtime_selinux_manifest
     if odji_menu_enabled:
         manifest["odji_menu"] = {
             "preload": configs.ODJI_MENU_PRELOAD,
@@ -717,6 +744,11 @@ def build_payload(
             "bytes": path.stat().st_size,
             "sha256": sha256_file(path),
         }
+    for name, path in runtime_selinux_outputs.items():
+        manifest["files"][name] = {
+            "bytes": path.stat().st_size,
+            "sha256": sha256_file(path),
+        }
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -733,6 +765,7 @@ def build_payload(
     if odji_menu_enabled:
         checksum_names.append(odji_menu_so_name)
         checksum_names.extend(odji_menu_outputs)
+    checksum_names.extend(runtime_selinux_outputs)
     checksum_names.extend(autoboot_file_specs)
     for name in checksum_names:
         lines.append(f"{sha256_file(out_dir / name)}  {name}")
@@ -756,6 +789,7 @@ def build_payload(
     if odji_menu_enabled:
         output_files[odji_menu_so_name] = out_dir / odji_menu_so_name
         output_files.update(odji_menu_outputs)
+    output_files.update(runtime_selinux_outputs)
     for name, path in autoboot_file_specs.items():
         output_files[name] = path
     for name in files_cfg:

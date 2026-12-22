@@ -371,6 +371,66 @@ any local bundle.
     page switching via `EwPostSignal`, cleared enable outlets, EW-safe action
     slot markers, and fsync of the selection rename.
 
+- `runtime_selinux=1` emits an opt-in, host-only N3 runtime SELinux helper
+  (`runtime_selinux/`):
+  - `n3_selinux_permissive.ko` / `n3_selinux_enforcing.ko` → freestanding
+    kernel modules built with Zig against the stock module vermagic from the
+    user-supplied stock tree; each writes `0` or `1` to
+    `/sys/fs/selinux/enforce` and returns `-ECANCELED` so it does not stay
+    loaded. `n3_selinux_dmslice` is the static AArch64 dm-linear helper, and
+    `n3_selinux.img` is the reviewed upstream 4 MiB ext4 image labelled
+    `n3_selinux` with both modules labelled `system_file` (image UUID and
+    timestamps are deterministic for a given root UUID/build).
+  - The option is based on the reviewed and merged OpenDJI PR #92
+    (`LAP87/OpenDJI`, MIT, Copyright (c) 2026 LAP87); attribution is in
+    `plugins/n3/NOTICE.md` and `THIRD_PARTY_NOTICES.md`. It is off by default
+    and is host-only: the builder performs no device writes, and the generated
+    card-first `n3_selinux_load.sh` (`status|enable|disable`) checks the
+    already-mounted `/data/n3/runtime_selinux` tree and otherwise scans card
+    N3ROOT ext4 partitions by UUID (`mmcblk0` in the SD OS, `mmcblk1` on a
+    stock eMMC boot), mounts the card read-only with `noload,nodev,nosuid`, and
+    loads the `system_file`-labelled module. It never writes `/system` or eMMC
+    and does not create the upstream tool's temporary unauthenticated TCP
+    shell.
+  - Card deployment (manual/host-side, never done by the builder): copy both
+    `.ko` files and `n3_selinux_load.sh` to
+    `/.n3-android-29024/data/n3/runtime_selinux/` on N3ROOT (visible as
+    `/data/n3/runtime_selinux` in the SD OS), mode `0644` for the modules and
+    `0755` for the loader, owner `root:root`. The two `.ko` files must carry
+    `security.selinux=u:object_r:system_file:s0` on the card ext4 (for example
+    via `debugfs ea_set` on an image copy or `chcon` on a permissive SD OS
+    boot; the loader script keeps the normal `/data` label such as
+    `u:object_r:system_data_file:s0`). The loader finds the files in the
+    already-mounted `/data` tree or by mounting N3ROOT read-only from the
+    card, then `insmod`s the module as root/`dji_services`. Under
+    Enforcing, invoke the loader from the `dji_services` context (the same
+    root path upstream PR #92 uses); a root adb `su` shell lacks
+    `system:module_load` permission. SELinux mode is RAM-only: `disable`
+    switches back, a reboot restores the boot-time mode, and removing the
+    directory from the card removes the helper. Nothing is installed in
+    `/vendor` or the inactive vendor slot.
+  - The upstream `n3_selinux.img` and `n3_selinux_dmslice` artifacts are
+    emitted for compatibility/research (for an owner-supplied spare slice or
+    card image); this builder never writes them to eMMC.
+  - Host tests cover option parsing, plan reporting, template
+    safety/attribution, deterministic labelled image creation, and the loader
+    against mock device commands, plus an opt-in full build integration test
+    when `ODJI_N3_STOCK_DIR`/`ODJI_ZIG` are set.
+  - Live-verified on 2026-12-22 on N3 fw 01.00.0900 (build 29024) SD OS
+    (`N3SDADB`, permissive boot): both modules labelled
+    `u:object_r:system_file:s0` and the loader were deployed to
+    `/data/n3/runtime_selinux` on N3ROOT and driven from the `dji_services`
+    context. `disable` switched to Enforcing (adb `su` could no longer read
+    `enforce`; the module was absent from `/proc/modules`), `enable` under
+    Enforcing loaded the card-labelled permissive module and returned to
+    Permissive, and a control copy labelled `system_data_file` failed
+    `insmod` under Enforcing while the mode stayed Enforcing. The loader was
+    also live-verified on a stock eMMC boot (Enforcing) with `/data` on eMMC
+    and no helper files there: it fell back to mounting card N3ROOT read-only
+    by UUID and switched both modes (Enforcing→Permissive→Enforcing→Permissive).
+    Stock boot was held with the card `.n3-boot/DISABLED` marker and the SD-OS
+    autoboot trigger returned to the SD OS after removing it.
+
 ### N3 early-init and slot-fallback notes
 
 - Early-init `devtmpfs` exposes `/dev/<part>` rather than `/dev/block/<part>`

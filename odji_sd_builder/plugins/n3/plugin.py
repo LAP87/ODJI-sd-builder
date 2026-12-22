@@ -30,6 +30,7 @@ from .payload import (
     resolve_autoboot_option,
     resolve_n3_hooks,
     resolve_root_uuid_and_attempt,
+    resolve_runtime_selinux_option,
     resolve_selinux_mode,
 )
 from .stock import StockPaths, load_stock, resolve_stock
@@ -141,6 +142,7 @@ class N3Plugin:
             selinux_mode = resolve_selinux_mode(options, profile.data)
             autoboot_enabled = resolve_autoboot_option(options)
             custom_os_hook, odji_menu_enabled = resolve_n3_hooks(options, profile.data)
+            runtime_selinux_enabled = resolve_runtime_selinux_option(options)
             validated_overlay = _validate_requested_overlay(options, profile.data)
         except (ValueError, FileNotFoundError) as exc:
             raise BuildError(str(exc)) from exc
@@ -183,6 +185,23 @@ class N3Plugin:
                 "selection": "/data/n3/custom_os.selection",
                 "outputs": odji_outputs,
             }
+        runtime_selinux_plan = None
+        if runtime_selinux_enabled:
+            runtime_outputs = [
+                "runtime_selinux/n3_selinux_permissive.ko",
+                "runtime_selinux/n3_selinux_enforcing.ko",
+                "runtime_selinux/n3_selinux_dmslice",
+                "runtime_selinux/n3_selinux.img",
+                "runtime_selinux/n3_selinux_load.sh",
+            ]
+            outputs.extend(runtime_outputs)
+            steps.insert(5, "compile N3 runtime SELinux kernel modules and dm-linear helper with Zig")
+            steps.insert(6, "build labelled 4 MiB ext4 runtime image and SD-card loader script")
+            runtime_selinux_plan = {
+                "mode": "host-only-runtime-selinux",
+                "outputs": runtime_outputs,
+                "safety": "no /system or eMMC writes; card loader mounts SD ext4 read-only",
+            }
         autoboot_plan = None
         if autoboot_enabled:
             autoboot_outputs = [
@@ -206,6 +225,7 @@ class N3Plugin:
             "autoboot": autoboot_plan,
             "custom_os_hook": hook_plan,
             "odji_menu": odji_menu_plan,
+            "runtime_selinux": runtime_selinux_plan,
             "kernel_release": build_profile.kernel_release,
             "subtree": build_profile.subtree_path,
             "stock_fdt_sha256": stock["stock_fdt_sha256"],
