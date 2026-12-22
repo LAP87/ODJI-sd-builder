@@ -1,0 +1,21 @@
+# Persistent Goggles 2 (e3t_zv900) SD-OS autoboot init rc, loaded from RAM
+# by the stock /cache/upgrade_test saved-command trigger:
+#   setprop ctl.loadrc /vendor/g2sd_boot.rc
+#   setprop dji.g2sd.boot 1
+# Starts the stock dji_glasses carrier with /vendor/g2sd.so preloaded so
+# /vendor/g2sd_autoboot.sh runs in u:r:dji_services:s0 without modifying
+# /system or /vendor/default.prop.
+#
+# No `class`: class_reset must not kill it, and disabled means only the
+# property below starts it.
+on property:dji.g2sd.boot=1
+    start g2sd_boot
+
+service g2sd_boot /system/bin/dji_glasses
+    user root
+    group root system input
+    disabled
+    oneshot
+    setenv PATH /system/bin:/system/xbin:/vendor/bin
+    setenv LD_PRELOAD /vendor/g2sd.so
+    setenv G2_SD_AUTOBOOT 1

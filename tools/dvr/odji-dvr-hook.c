@@ -7,8 +7,14 @@
  * This file is part of ODJI SD Builder (MIT); no DJI code is included.
  *
  * It uses the existing RecordManager singleton in libapp_util.so (same
- * symbols and field offsets as G3: handle +0x18, record id +0x2c) and the
+ * symbols and field offsets on N3/G3/G2: handle +0x18, record id +0x2c) and the
  * exported media_recorder_get_param/set_param from libMediaRecorderClient.
+ * On G2 (e3t_zv900, build 19109), media_rec_param is 336 bytes (path at +0x50
+ * instead of +0x54) and libapp_util.so does not export getGogglesRecordID
+ * (so the hook falls back to reading *(uint32_t*)(rm + RM_ID)). The command-file
+ * trigger works identically; the Rec&Cap key override symbol below is specific
+ * to N3/G3 until G2's GlassCoolie::handleRecordEvent(unsigned char) argument
+ * byte is live-verified.
  * It does not create a second MediaRecorderClient, so it does not displace
  * RecordManager's "client_gui" listener in dji_media_server.
  *
@@ -84,6 +90,37 @@ _Static_assert(sizeof(rec_param_t) == PARAM_SIZE, "media_rec_param must be 600 b
 #define REC_PARAM_PATH 0x10u
 enum { RM_HANDLE = 0x18, RM_ID = 0x2c };
 
+static int g_is_g2_abi = -1;
+
+static int detect_g2_abi(void)
+{
+    if (g_is_g2_abi >= 0) return g_is_g2_abi;
+    const char *env = getenv("ODJI_DVR_ABI");
+    if (env && *env) {
+        if (!strcmp(env, "g2")) { g_is_g2_abi = 1; return 1; }
+        if (!strcmp(env, "n3") || !strcmp(env, "g3")) { g_is_g2_abi = 0; return 0; }
+    }
+    FILE *f = fopen("/system/build.prop", "r");
+    if (f) {
+        char line[256];
+        while (fgets(line, sizeof line, f)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+                line[--len] = '\0';
+            if (!strcmp(line, "ro.product.device=e3t_zv900")) {
+                fclose(f);
+                g_is_g2_abi = 1;
+                return 1;
+            }
+        }
+        fclose(f);
+    }
+    g_is_g2_abi = 0;
+    return 0;
+}
+
+static size_t off_path(void) { return detect_g2_abi() ? 0x50 : 0x54; }
+
 static struct {
     void *(*get_instance)(void);
     int (*start)(void *);
@@ -96,6 +133,12 @@ static struct {
     int (*get_param)(void *, void *);
     int (*set_param)(void *, void *);
 } R;
+
+static uint32_t read_record_id(void *rm)
+{
+    if (R.get_id) return R.get_id(rm);
+    return *(uint32_t *)((uint8_t *)rm + RM_ID);
+}
 
 static void resolve(void)
 {
@@ -263,7 +306,7 @@ static void write_status_file(const char *cmd)
     if (rm) {
         if (R.init_state) init = R.init_state(rm);
         state = R.state(rm);
-        if (R.get_id) id = R.get_id(rm);
+        id = read_record_id(rm);
         (void)rate_get(rm, &fps_num, &fps_den);
         void *handle = *(void **)((uint8_t *)rm + RM_HANDLE);
         if (handle && R.get_param) {
@@ -272,7 +315,7 @@ static void write_status_file(const char *cmd)
             p.mask = REC_PARAM_PATH;
             p.id = id;
             if (R.get_param(handle, &p) == 0) {
-                const char *s = (const char *)&p + 0x54;
+                const char *s = (const char *)&p + off_path();
                 snprintf(path, sizeof path, "%s", s);
             }
         }
@@ -313,7 +356,7 @@ static void handle_command_inner(char *line)
         if (!rm) { LOGI("status: no RecordManager instance"); return; }
         int s = R.state(rm);
         void *handle = *(void **)((uint8_t *)rm + RM_HANDLE);
-        uint32_t id = R.get_id ? R.get_id(rm) : 0;
+        uint32_t id = read_record_id(rm);
         int init = R.init_state ? R.init_state(rm) : -1;
         uint32_t n = 0, d = 0;
         int rr = rate_get(rm, &n, &d);

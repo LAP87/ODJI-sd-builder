@@ -88,4 +88,34 @@ grep -q 'toggle: start (state=1) -> 0' "$KEY_LOG"
 grep -q 'MOCK_RM stop' "$KEY_LOG"
 grep -q 'toggle: stop (state=3) -> 0' "$KEY_LOG"
 grep -q 'KEY_TEST done' "$KEY_LOG"
+
+# G2 336-byte ABI pass: venc at +0x4c, path at +0x50 in both dvrctl and hook.
+G2_LOG="$OUT/g2_mock.log"
+: > "$G2_LOG"
+MOCK_LOG="$G2_LOG" MOCK_ABI=g2 ODJI_DVR_ABI=g2 "$OUT/odji-dvrctl" info > "$OUT/g2_info.out"
+grep -q 'venc_type=7' "$OUT/g2_info.out"
+MOCK_LOG="$G2_LOG" MOCK_ABI=g2 ODJI_DVR_ABI=g2 "$OUT/odji-dvrctl" record --seconds 0.2 --path "/mnt/media_rw/sdcard0/g2_test.mp4" > "$OUT/g2_rec.out"
+grep -q 'set id=0 path=/mnt/media_rw/sdcard0/g2_test.mp4' "$G2_LOG"
+grep -q 'path=/mnt/media_rw/sdcard0/g2_test.mp4' "$OUT/g2_rec.out"
+
+G2_CMDF="$OUT/g2_odji_dvr.cmd"
+G2_STATUSF="$OUT/g2_odji_dvr.status"
+G2_HLOG="$OUT/g2_hook.log"
+: > "$G2_CMDF"
+: > "$G2_STATUSF"
+rm -f "$G2_HLOG"
+(
+    cd "$OUT"
+    MOCK_ABI=g2 ODJI_DVR_ABI=g2 \
+    ODJI_DVR_CMD="$G2_CMDF" ODJI_DVR_STATUS="$G2_STATUSF" \
+    LD_PRELOAD="$OUT/mock_rm.so $OUT/odji_dvr_hook_host.so" \
+    timeout 1.6 ./dji_glasses 2>"$G2_HLOG"
+) &
+G2_PID=$!
+sleep 0.25
+printf 'toggle\n' > "$G2_CMDF"; sleep 0.3
+printf 'status\n' > "$G2_CMDF"; sleep 0.3
+wait "$G2_PID" || true
+grep -q 'state=3' "$G2_STATUSF"
+grep -q 'path=/mnt/media_rw/sdcard0/DCIM/100MEDIA/DJI_0001.MP4' "$G2_STATUSF"
 echo "HOST TESTS PASSED"

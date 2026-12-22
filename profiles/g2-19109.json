@@ -112,6 +112,56 @@
   "module_build": "10.00.81.84",
   "kernel_release": "4.9.130-rt125-gcc9451ce",
   "status": "partial",
+  "selinux": "permissive",
+  "partitions": [
+    {
+      "fs": "vfat",
+      "index": 1,
+      "label": "G2BOOT",
+      "name": "G2BOOT",
+      "role": "optional host-visible backup/recovery; live boot payload lives in G2ROOT/.g2-boot",
+      "size_mib": 64,
+      "type_guid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+    },
+    {
+      "fs": "ext4",
+      "index": 2,
+      "label": "G2ROOT",
+      "name": "G2ROOT",
+      "role": "ext4 root clone /.g2-android-19109 with system/vendor/init/configs/cali/factory_data/data/cache/blackbox + root aliases",
+      "size_gib": 6,
+      "type_guid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4",
+      "uuid": "6e323139-3130-4e32-9000-000000001910"
+    },
+    {
+      "fs": "exfat",
+      "index": 3,
+      "label": "G2VIDEO",
+      "name": "G2VIDEO",
+      "role": "DVR/media partition; mapped to both sdcard0/SD_Card and emulated/InternalStorage via SD aliases",
+      "type_guid": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+    },
+    {
+      "fs": "ext4",
+      "index": 4,
+      "label": "G2VENDOR",
+      "name": "G2VENDOR",
+      "role": "clean stock G2 /vendor clone; mounted ro at /vendor",
+      "size_mib": 512,
+      "type_guid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4",
+      "uuid": "57f8f4bc-abf4-655f-bf67-946fc0f9f25b"
+    }
+  ],
+  "service_profile": {
+    "exclude": [
+      "dji_sec"
+    ],
+    "include": [
+      "dji_amt",
+      "dji_upgrade"
+    ],
+    "notes": "G2 stock services from start_dji_system.sh: dji_glasses, dji_media_server, dji_arhome, dji_audio, dji_wlm, dji_lte (no dji_media_player or dji_gfsk_agent). dji_sec is excluded on SD boot."
+  },
   "source": "OpenDJI G2 observations + tinkerglass g2-support notes (2026-12); no firmware included",
   "references": [
     "https://github.com/LAP87/OpenDJI",
@@ -121,7 +171,7 @@
   ],
   "notes": [
     "Bench-only profile for the Goggles 2 (e3t_zv900, Android 9/API 28, 10.00.81.84 / incremental 19109).",
-    "Partial scaffold: stock identity, live Linux 4.9.130 kernel/kallsyms layout, main FDT normalized hash and rootfs hashes are verified fail-closed, but early .init capture, G2 4.9 cold-state/boot transforms and SD boot hardware validation are still pending; build is refused.",
+    "Partial profile: stock identity, Linux 4.9.130 kallsyms decoder, FDT transform builder, dual-volume storage/fstab generators, custom_os_hook/odji_menu/autoboot companion artifacts, and DVR 336-byte ABI metadata are verified host-side; early .init capture, G2 4.9 cold-state kernel patching and SD boot hardware validation are still pending, so full SD-OS build is refused.",
     "The only known pulled tree is 10.00.81.84; other G2 builds fail closed until their own pins exist.",
     "G2 has no recovery partition; never write stock eMMC partitions, env, boot0/boot1 or media while developing SD support."
   ],
@@ -163,12 +213,16 @@
     "archive_vendor_build_prop_sha256": "5ee4c0881bcd450765dddccd2b864392962381f9aaebe6076cf2e7569f258de0",
     "archive_vendor_default_prop_sha256": "743cac6b567254bb3f4fa276ff97932b03a7be1d51961a9921c6887a29abde36",
     "archive_vendor_fstab_sha256": "5cf6c6fd70381e843a78ae39ef564c3f504305fe0cb1734d9299127ad44c5bd0",
+    "attempt": "g2sd-proto-0001",
     "build_incremental": "19109",
     "crash_dtb_sha256": "b401a0586366d0ce2d48017fb8478edd3c01ac8eb95b46851bc603966c22f28c",
     "crash_kernel_sha256": "da98dc1fb9605182d5c32236f40fd42ae3385698e1c3f389c13624a054060f22",
     "device": "e3t_zv900",
     "dji_json_sha256": "ef9344d69b425727ef95817f23b784e8b5ee7e6000189dabd4cea446c1391c31",
+    "example_root_uuid": "6e323139-3130-4e32-9000-000000001910",
     "firmware_version": "01.12.0000",
+    "fixture_id": "g2-sd-proof-19109-v1",
+    "fixture_marker_name": "g2-sd-proof",
     "init_offset": 13500416,
     "init_phys_start": 14024704,
     "init_size": 1310720,
@@ -185,12 +239,17 @@
     "kallsyms_token_table_at": 10974208,
     "kernel_image_size": 20160512,
     "kernel_phys_start": 524288,
+    "kexec_load_window": {
+      "end_inclusive": "0x1dffffff",
+      "start": "0x5000000"
+    },
     "kexec_sha256": "fd86b12accac517a2e016d03e4d091f1f1c3f369f90461c01b35c46065ab8aff",
     "media_storage_conf_sha256": "3ab66119c070fadbbfd2470b177de1b54530c31009a0a3ae93bf8673fd71d4f3",
     "module_build": "10.00.81.84",
     "selinux_enforcing_phys": "0x12c85b4",
     "start_dji_system_sha256": "e5d182b1c0b98bcfec25dd3a61e1acdb28a7dcac6bdfb2976459d653c5bbb8e4",
     "start_upgrade_test_sha256": "fb16646b6872fb743d149572093276f47800693e2b74ed3a16db180d430f0704",
+    "stock_dji_glasses_sha256": "f38fb950b61024dcb9aad711960c7a0fcb7917d9e5bda68e198023ce2d6c3ec3",
     "stock_fdt_nodes": 935,
     "stock_fdt_normalized_sha256": "cbb27fb9ef3e792959cf0024d5286b1c8ee6aeb19b4374b4523bf8170a90b6df",
     "stock_file_fstab_a_sha256": "f6ab04100f97d78d63343d76addf4d9be3224ed7b443f393b7ac029bc0614c19",
@@ -200,10 +259,16 @@
     "stock_init_part_sha256": "6b33300b004f3d123ff21f1b06e7f909b728f12577f4589e7f52040d7364e197",
     "stock_init_rc_sha256": "eac4c633b93b2b609288eacfd46d0c8ee292621767474ab3ca4ce1fc07eb79ce",
     "stock_init_sha256": "449f1426f4ca986e041e4193604e9ecdae047f7cc6186bc24b8b91601b65635a",
+    "stock_libapp_util_so_sha256": "8e24758737e1e873b6413e9f8ab158cc9cde6511951c4ef4b10fafb1858439f0",
+    "stock_libew_gls_so_sha256": "35e40e4ce46689b75f9e0583e63b069b5fbb3b2e0152301d5ad28402b09a75cf",
+    "stock_libewrte_gfx_soft_so_sha256": "0b18441fd0d9915703cc287cf77f7d1b9a98aac4ded8161ca999bb66c2f72f84",
+    "stock_libmedia_recorder_client_so_sha256": "57170911999803aeb46417100e381fa14ec3c207238dbc43f956f3b54cc872f3",
     "stock_plat_file_contexts_sha256": "88e8b4bf854406de5a5464ea37f0996487ae60e7e12ae1302fc9119e9b46456c",
     "stock_vendor_etc_file_contexts_sha256": "4d595b251cbf2905a228fed1bdefef80f04396a37787a6eac40136ddaf2acdea",
     "stock_vendor_file_contexts_sha256": "92539359eb2ac7f1e2ecd3a37b520bdcc388140986a055b27d352f46f7857fdb",
     "stock_vendor_libpwirispq_so_sha256": "bd39ffb1620681e99746a11c041616392d024ec62a9923ec10c5360e611936c2",
+    "subtree_name": ".g2-android-19109",
+    "subtree_path": "/.g2-android-19109",
     "system_map_sha256": "de19b1d301f245ab02bc48d2ab8390a8366362b00b900175cd2ebc41b8085f82",
     "system_uuid_slot1": "b3bb6f61-1375-5d81-96a9-52cb109a5a67",
     "system_uuid_slot2": "42a52ce2-9284-5dee-9157-29f28d0c2b63",
@@ -241,14 +306,34 @@
       "sd_volume": "sdcard0",
       "sd_label": "SD_Card"
     },
+    "dvr": {
+      "param_size": 336,
+      "path_offset": "0x50",
+      "record_key_symbol": "_ZN11GlassCoolie17handleRecordEventEh",
+      "record_manager_handle_offset": "0x18",
+      "record_manager_id_offset": "0x2c",
+      "venc_offset": "0x4c"
+    },
+    "odji_menu": {
+      "ds_at": 12,
+      "ds_offset": 576,
+      "ds_size": 11,
+      "ew_string_lib": "libewrte_gfx_soft.11.00.so",
+      "got_main": "0x4283108",
+      "got_more": "0x4285388",
+      "lib": "libew_gls.so",
+      "menu_layout": "CoreOutline (+0xaa0), no CoreVerticalList_OnSetNoOfItems",
+      "slot_dismiss": 54,
+      "slot_post": 57,
+      "slot_reload": 52
+    },
     "radio": "Pigeon",
     "recovery_partition": false,
     "selinux": "single 32-bit selinux_enforcing word at 0x12c85b4 for 10.00.81.84"
   },
   "blockers": [
     "early pre-free_initmem .init capture (live warm-kernel .init pages are reused post-boot)",
-    "Linux 4.9.130 G2 cold-state rules, FDT transform builder and initramfs/service generator",
-    "native G2 kexec load-only probe and SD boot hardware validation",
-    "media mapping for both SD_Card/sdcard0 and InternalStorage/emulated volumes"
+    "Linux 4.9.130 G2 cold-state kernel patch rules, kernel Image builder and initramfs/service assembly",
+    "native G2 kexec load-only probe, on-device odji_menu/autoboot/DVR verification, and SD boot hardware validation"
   ]
 }

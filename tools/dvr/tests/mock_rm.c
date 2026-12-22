@@ -4,6 +4,7 @@
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct { uint32_t mask, id; uint8_t body[592]; } rec_param_t;
@@ -52,6 +53,11 @@ __attribute__((visibility("default"))) int media_recorder_get_param(void *h, rec
 {
     (void)h;
     if (!p) return -1003;
+    if (p->mask & 0x10) {
+        const char *abi = getenv("MOCK_ABI");
+        size_t po = (abi && !strcmp(abi, "g2")) ? 0x50 : 0x54;
+        snprintf((char *)p + po, 256, "/mnt/media_rw/sdcard0/DCIM/100MEDIA/DJI_0001.MP4");
+    }
     if (p->mask & 0x40) {
         memcpy((uint8_t *)p + 0x30, &fps_num, 4);
         memcpy((uint8_t *)p + 0x34, &fps_den, 4);

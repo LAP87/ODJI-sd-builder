@@ -123,3 +123,14 @@ NormalRecord; a kill-switch file (`/data/dji/odji_dvr.off`) disables it.
   (ret -1004)`), exactly the domain boundary described above; run it in
   `dji_services` or via the hook for a real G3 recording test. Treat G3 as a
   compatible candidate until that live recording is verified.
+- **G2 (`e3t_zv900`, fw `01.12.0000` / build `19109`):** stock
+  `libMediaRecorderClient.so` exports the same C API, but `media_rec_param` is
+  **336 bytes** (`venc_type` at `+0x4c`, `path` at `+0x50`, instead of N3/G3's
+  600-byte `+0x50`/`+0x54`). `RecordManager` in `libapp_util.so` keeps the same
+  `handle=+0x18` and `id=+0x2c` offsets, while lacking `getGogglesRecordID`
+  (so `odji-dvr-hook.c` reads `rm + 0x2c` directly). Both `odji-dvrctl` and
+  `odji-dvr-hook` auto-detect `ro.product.device=e3t_zv900` (overridable with
+  `ODJI_DVR_ABI=g2|n3|g3`). G2's `GlassCoolie` key handler differs
+  (`handleRecordEvent(unsigned char)`), so the hook's Rec&Cap key override is
+  limited to N3/G3 until verified live. Host mock tests cover both ABIs; live
+  G2 recording validation is pending.

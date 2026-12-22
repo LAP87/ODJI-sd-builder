@@ -381,10 +381,10 @@ def _add_common_build_args(parser: argparse.ArgumentParser, require_out: bool) -
     parser.add_argument("--attempt", help="override the derived attempt token (hex)")
     parser.add_argument("--zig", help="path to Zig 0.15.2+ compiler (or use $ZIG/PATH)")
     parser.add_argument("--option", action="append", metavar="KEY=VALUE",
-                        help="plugin-specific option (N3: warm_kernel, init_capture, stock_fdt, "
+                        help="plugin-specific option (N3/G2: warm_kernel, init_capture, stock_fdt, "
                              "system, vendor, rootfs, alpine_initramfs, verify_parity, "
                              "selinux=permissive|enforcing, custom_os_hook=1, "
-                             "autoboot=1)")
+                             "odji_menu=1, autoboot=1)")
     parser.add_argument("--overlay", type=Path, metavar="PATH",
                         help="optional local custom-OS overlay directory (overlay.json) or manifest file")
     parser.add_argument("--overlay-root", type=Path,
@@ -416,7 +416,7 @@ def main(argv: list[str] | None = None) -> int:
 
     dvr = sub.add_parser(
         "dvr",
-        help="control the stock DVR (NormalRecord) on a connected N3/G3 over ADB",
+        help="control the stock DVR (NormalRecord) on a connected N3/G3/G2 over ADB",
         epilog=(
             "Requires the odji-dvrctl helper (build it with tools/dvr/build.sh "
             "or pass --helper). The helper is pushed to /data/local/tmp and run "

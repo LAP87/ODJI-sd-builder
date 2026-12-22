@@ -75,6 +75,7 @@ int media_recorder_create(void **out, void *cfgv)
     cl->w = 1920; cl->h = 1080;
     cl->fps_num = 50000; cl->fps_den = 1000;
     cl->bitrate = 30000000;
+    cl->venc = 7;
     cl->vch = 0; cl->ach = 0;
     cl->next_file = 1;
     *out = cl;
@@ -127,17 +128,31 @@ int media_recorder_stop(void *h, int id)
     return 0;
 }
 
+static size_t mock_venc_off(void)
+{
+    const char *env = getenv("MOCK_ABI");
+    return (env && !strcmp(env, "g2")) ? 0x4c : 0x50;
+}
+
+static size_t mock_path_off(void)
+{
+    const char *env = getenv("MOCK_ABI");
+    return (env && !strcmp(env, "g2")) ? 0x50 : 0x54;
+}
+
 int media_recorder_get_param(void *h, rec_param_t *p)
 {
     client_t *cl = h;
     if (!cl || cl->magic != MAGIC || !p) return -1003;
     u32 m = p->mask;
+    size_t po = mock_path_off();
+    size_t vo = mock_venc_off();
     if (m & 0x1) memcpy(&p->body[0x10 - 8], &cl->state, 4);
     if (m & 0x2) memcpy(&p->body[0x08 - 8], &cl->dev, 4);
     if (m & 0x4) memcpy(&p->body[0x0c - 8], &cl->filetype, 4);
     if (m & 0x10) {
-        memset(&p->body[0x54 - 8], 0, 256);
-        snprintf((char *)&p->body[0x54 - 8], 256, "%s", cl->path);
+        memset((u8 *)p + po, 0, 256);
+        snprintf((char *)p + po, 256, "%s", cl->path);
     }
     if (m & 0x20) {
         memcpy(&p->body[0x28 - 8], &cl->w, 4);
@@ -150,7 +165,7 @@ int media_recorder_get_param(void *h, rec_param_t *p)
     if (m & 0x80) memcpy(&p->body[0x38 - 8], &cl->bitrate, 4);
     if (m & 0x100) memcpy(&p->body[0x3c - 8], &cl->volume, 4);
     if (m & 0x200) memcpy(&p->body[0x40 - 8], &cl->maxdur, 4);
-    if (m & 0x400) memcpy(&p->body[0x50 - 8], &cl->venc, 4);
+    if (m & 0x400) memcpy((u8 *)p + vo, &cl->venc, 4);
     if (m & 0x800) memcpy(&p->body[0x44 - 8], &cl->vch, 4);
     if (m & 0x1000) memcpy(&p->body[0x48 - 8], &cl->ach, 4);
     mock_log("get id=%d mask=0x%x", p->id, m);
@@ -162,13 +177,14 @@ int media_recorder_set_param(void *h, rec_param_t *p)
     client_t *cl = h;
     if (!cl || cl->magic != MAGIC || !p) return -1003;
     u32 m = p->mask;
+    size_t po = mock_path_off();
     if (m & 0x40) {
         memcpy(&cl->fps_num, &p->body[0x30 - 8], 4);
         memcpy(&cl->fps_den, &p->body[0x34 - 8], 4);
         mock_log("set id=%d fps=%u/%u", p->id, cl->fps_num, cl->fps_den);
     }
     if (m & 0x10) {
-        const char *s = (char *)&p->body[0x54 - 8];
+        const char *s = (char *)p + po;
         size_t len = strnlen(s, 255);
         if (len >= sizeof cl->path) len = sizeof cl->path - 1;
         memcpy(cl->path, s, len);

@@ -443,6 +443,49 @@ A hook-enabled G3 build:
   only execs the handoff script when the marker/env/file checks pass; otherwise
   it exits silently and the already-armed stock UI remains.
 
+## G2 baked-card plan and companion options
+
+`g2-19109` (`e3t_zv900`, fw `01.12.0000` / module build `10.00.81.84`, Linux
+`4.9.130-rt125-gcc9451ce`) remains **`status: "partial"`** and refuses full
+SD-OS kernel `Image`/rootfs builds until early pre-`free_initmem()` `.init`
+capture and Linux 4.9 cold-state kernel patching are derived on hardware.
+Goggles 2 has **no recovery partition**: never write stock eMMC partitions,
+`env`, `boot0`/`boot1`, or internal media during development.
+
+| Partition | Use | Custom-OS rule |
+|---|---|---|
+| `G2ROOT` (p2, ext4) | SD root clone under `/.g2-android-19109` (`system`, `vendor`, `data`, `cache`, ...), plus payload in `/.g2-boot` | `/data` overlay targets stage under `/.g2-android-19109/data` (`system_data_file`, `shell_data_file` under `/data/local/tmp`). |
+| `G2VENDOR` (p4, ext4, fixed UUID) | clean stock `/vendor` clone mounted read-only at `/vendor` | Flat `/vendor/<name>` files only (`vendor_file`). Stock `build.prop`, `default.prop`, and `lib64/libpwirispq.so` are hash-preserved (G2 does not ship `gps.default.so`). |
+| `G2VIDEO` (p3, exFAT) | media/DVR | Mapped to both `sdcard0`/`SD_Card` (visible) and `emulated`/`InternalStorage` (hidden alias `/dev/block/by-name/media`) so neither touches internal eMMC. Never written by overlay tooling. |
+| `G2BOOT` (p1, vfat) | optional host-visible backup/recovery | No overlay files target it. |
+
+Companion host-side options supported by `G2Plugin.plan()` and
+`G2Plugin.build_companion()` (no device writes):
+
+- **FDT transform & clean bootargs:** disables `dwmmc0@f9300000`, keeps both
+  external SD (`dwsd0@f9304000`) and Wi-Fi SDIO (`dwsdio@f9308000`) `okay`,
+  and omits `initcall_debug`, `lsm=`, and device identifiers (`chip_sn`,
+  `board_sn`, `production_sn`, `wifi_key`).
+- **`custom_os_hook=1`:** compiles freestanding `g2_custom_os.so`
+  (`G2_CUSTOM_OS=1`, `G2_CUSTOM_OS_SCRIPT`, `MAX_ENV=256`, `MAX_ENVIRON=16384`,
+  clean constructor return when unmarked, `O_NOFOLLOW` + `fstat` regular-file
+  check).
+- **`odji_menu=1`:** compiles freestanding `g2_odji_menu.so` targeting G2
+  `19109` `libew_gls.so` (`GOT_MAIN=0x4283108`, `GOT_MORE=0x4285388`,
+  `DS_OFFSET=72*8`, `SLOT_RELOAD=52`, `SLOT_DISMISS=54`, `SLOT_POST=57`) plus
+  `g2_custom_os_handoff.sh` and `g2_odji_select.sh` for `/data/g2/os.d/<id>.sh`
+  and `/data/g2/custom_os.selection`. G2 menus use `CoreOutline` (`+0xaa0`)
+  rather than `CoreVerticalList`, so `g2_odji_menu.so` resolves
+  `EwNewStringAnsi` from `libewrte_gfx_soft.11.00.so` when needed, does not
+  call `CoreVerticalList_OnSetNoOfItems`, and relies on
+  `MxBindableAbstractMenu_Reload` tail-calling `Postreload`.
+- **`autoboot=1`:** emits `autoboot/g2sd.so`, `autoboot/g2sd_boot.rc`,
+  `autoboot/g2sd_autoboot.sh` (stops/restores G2's 6 stock services from
+  `start_dji_system.sh`, unmounts external `sdcard0` only, uses normal kexec
+  window `0x5000000..0x1dffffff` below crashkernel `0x1f400000`), and
+  `/cache/upgrade_test` trigger files with foreign-trigger protection on both
+  `UP_INFO_BLK_UP_TEST_SAVED_CMD` and `upgrade_info`.
+
 ## Optional host-side image helper
 
 `bake_overlay_into_ext4_copy(validated, source_image, dest_image,

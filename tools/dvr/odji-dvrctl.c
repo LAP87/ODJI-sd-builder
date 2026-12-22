@@ -25,7 +25,8 @@
  *      cfg (+0 type=int 1, +8 time_cb, +16 status_cb, +24 error_cb,
  *           +32 server_died_cb, +40 context); 48 bytes.
  *  - media_recorder_start/stop(handle, record_id)  (record id is in x1)
- *  - media_rec_param is 600 bytes:
+ *  - media_rec_param: 600 bytes on N3/G3 (venc +0x50, path +0x54) and
+ *    336 bytes on G2 19109 (venc +0x4c, path +0x50). All other fields match:
  *      +0x00 u32 mask, +0x04 s32 record id
  *      +0x08 s32 dev_index, +0x0c s32 file_type, +0x10 s32 status
  *      +0x18 u64 current_time, +0x20 u64 split_time
@@ -33,7 +34,7 @@
  *      +0x30 u32 fps_num, +0x34 u32 fps_den
  *      +0x38 u32 bitrate, +0x3c u32 volume, +0x40 u32 max_duration
  *      +0x44 u32 video_channel, +0x48 u32 audio_channel
- *      +0x50 u32 venc_type, +0x54 char path[256]
+ *      +0x50 (+0x4c on G2) u32 venc_type, +0x54 (+0x50 on G2) char path[256]
  *  - masks: 0x1 state, 0x2 dev, 0x4 file type, 0x8 time, 0x10 path,
  *           0x20 resolution, 0x40 fps, 0x80 bitrate, 0x100 volume,
  *           0x200 max duration, 0x400 venc type, 0x800 video channel,
@@ -107,6 +108,37 @@ typedef struct {
 
 static api_t A;
 static void *g_lib;
+static int g_is_g2_abi = -1;
+
+static int detect_g2_abi(void)
+{
+    if (g_is_g2_abi >= 0) return g_is_g2_abi;
+    const char *env = getenv("ODJI_DVR_ABI");
+    if (env && *env) {
+        if (!strcmp(env, "g2")) { g_is_g2_abi = 1; return 1; }
+        if (!strcmp(env, "n3") || !strcmp(env, "g3")) { g_is_g2_abi = 0; return 0; }
+    }
+    FILE *f = fopen("/system/build.prop", "r");
+    if (f) {
+        char line[256];
+        while (fgets(line, sizeof line, f)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+                line[--len] = '\0';
+            if (!strcmp(line, "ro.product.device=e3t_zv900")) {
+                fclose(f);
+                g_is_g2_abi = 1;
+                return 1;
+            }
+        }
+        fclose(f);
+    }
+    g_is_g2_abi = 0;
+    return 0;
+}
+
+static size_t off_venc(void) { return detect_g2_abi() ? 0x4c : 0x50; }
+static size_t off_path(void) { return detect_g2_abi() ? 0x50 : 0x54; }
 
 /* Callback layout required by media_recorder_create (N3 0900 / G3 1600). */
 typedef struct {
@@ -242,7 +274,7 @@ static int get_path(void *h, int id, char *out, size_t n)
     p.id = id;
     int r = A.get(h, &p);
     if (r != 0) return r;
-    const char *s = (const char *)p.body + (0x54 - 8);
+    const char *s = (const char *)&p + off_path();
     size_t len = strnlen(s, 255);
     if (!n) return 0;
     if (len >= n) len = n - 1;
@@ -281,7 +313,7 @@ static int set_path(void *h, int id, const char *path)
     memset(&p, 0, sizeof p);
     p.mask = M_PATH;
     p.id = id;
-    put_str(&p, 0x54, 256, path);
+    put_str(&p, off_path(), 256, path);
     return A.set(h, &p);
 }
 
@@ -330,7 +362,7 @@ static int print_status(void *h, int id, int all)
         return r;
     }
     int st = (int)get_u32(&p, 0x10);
-    const char *path = (const char *)p.body + (0x54 - 8);
+    const char *path = (const char *)&p + off_path();
     printf("id=%d state=%d(%s) dev=%d file_type=%d res=%ux%u fps=%u/%u path=%s\n",
            id, st, state_name(st),
            (int)get_u32(&p, 0x08), (int)get_u32(&p, 0x0c),
@@ -339,7 +371,7 @@ static int print_status(void *h, int id, int all)
     if (all) {
         printf("  bitrate=%u volume=%u max_duration=%u venc_type=%u video_ch=%u audio_ch=%u\n",
                get_u32(&p, 0x38), get_u32(&p, 0x3c), get_u32(&p, 0x40),
-               get_u32(&p, 0x50), get_u32(&p, 0x44), get_u32(&p, 0x48));
+               get_u32(&p, off_venc()), get_u32(&p, 0x44), get_u32(&p, 0x48));
         printf("  time=%llu split=%llu\n",
                (unsigned long long)get_u64(&p, 0x18),
                (unsigned long long)get_u64(&p, 0x20));

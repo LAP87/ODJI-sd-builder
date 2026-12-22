@@ -25,9 +25,14 @@ endorsed by, or supported by DJI. Use on your own hardware at your own risk.
     [earlynerd/second-sight](https://github.com/earlynerd/second-sight) work
     and build pins.
   - `n3` — Goggles N3, based on ODJI's N3 SD-card OS findings.
-  - `g2` — Goggles 2, partial scaffold from our own observations; stock
-    validation works, build refuses until the production kernel/FDT pins are
-    derived on hardware.
+  - `g2` — Goggles 2 (`e3t_zv900`, build `19109` / `10.00.81.84`), partial
+    plugin with verified stock validation, Linux `4.9.130` kallsyms decoder,
+    FDT transform builder (disabling `dwmmc0`, keeping `dwsd0` and Wi-Fi
+    `dwsdio` enabled), dual-volume storage/fstab generators, `plan` option
+    parity (`selinux`, `custom_os_hook`, `odji_menu`, `autoboot`, `--overlay`),
+    and a host-side companion-artifact builder; full SD-OS kernel `build`
+    remains refused until pre-`free_initmem()` `.init` capture and Linux 4.9
+    cold-state kernel patching exist.
 - **Profiles (`profiles/*.json`)** — declarative, fail-closed per-firmware
   build pins: identity, kernel release, stock file hashes, partition/layout
   and device quirks. A profile is only usable when every required pin is
@@ -43,7 +48,7 @@ because we do not currently have hardware access to derive and validate them.
 | `g3-35808` | Goggles 3 (`e3t_zv902`) | `01.00.1500` | `35808` | Ready (reference: second-sight MIT) |
 | `g3-38460` | Goggles 3 (`e3t_zv902`) | `01.00.1600` | `38460` | Ready (reference: second-sight MIT) |
 | `n3-29024` | Goggles N3 (`e3t_zv300`) | `01.00.0900` | `29024` | Ready (ODJI findings) |
-| `g2-19109` | Goggles 2 (`e3t_zv900`) | `01.12.0000` | `19109` | Partial scaffold; stock validation only, build refused |
+| `g2-19109` | Goggles 2 (`e3t_zv900`) | `01.12.0000` | `19109` | Partial (4.9 kallsyms, FDT, dual-volume configs, companion artifacts ready; full build refused) |
 
 See [`profiles/README.md`](profiles/README.md) for the schema and contribution
 rules.
