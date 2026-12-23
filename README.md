@@ -53,6 +53,7 @@ rules.
 - **G3 38460 profile (`01.00.1600`, build `38460`):** all pins were verified against live-extracted 38460 stock artifacts (including the pre-free `kernel_init.bin`); `validate-stock`, `plan`, the default `build`, and the opt-in `custom_os_hook=1` build pass at `9926392` (`90` tests).
 - **Live 38460 SD-card OS:** on 2026-12-20 a G3 build 38460 booted a second-sight-provisioned SD OS (`G3SDADB`, `G3ROOT`/`G3VENDOR`/`G3VIDEO` mounts, internal eMMC disabled, stock services running, card-present autoboot installed). That live boot used the second-sight flow, not a hook-enabled `ODJI SD Builder` custom-OS overlay.
 - **G3 custom-OS hook:** the clean-room `g3_custom_os` hook is opt-in and build/test-validated only; a live hook boot with the overlay-provided preload/handoff script remains an open validation step. See [`docs/OVERLAY.md`](docs/OVERLAY.md) for the card/overlay contract.
+- **DVR control:** live-verified `NormalRecord` recording on N3 fw `01.00.0900` (build `29024`) and on G3 fw `01.00.1600` (build `38460`) permissive SD OS via root ADB. On 2026-12-23 G3 recorded a 3 s clip (2,637,203-byte MOV, H.264 High 1920x1080 `yuv420p`, 3.48 s, 91 frames, `ffprobe`-verified) to an explicit G3VIDEO test path; the helper exited `139` during teardown after writing `idle`, the test clip was removed, and the stock UI was restarted afterwards. Enforcing stock still restricts binder access to `dji_services` / the hook; G2 live recording validation remains pending. Never use record id 1 (`BackgroundRecord` targets internal eMMC). See [`docs/DVR.md`](docs/DVR.md).
 
 ## Quick start
 
@@ -131,7 +132,7 @@ goggles panel shows, including live video and OSD) and can pull the finished
 clip over ADB. Build it with `tools/dvr/build.sh`, then use
 `python3 -m odji_sd_builder.cli dvr record --serial <serial> --seconds N --pull <dir>`.
 See [`docs/DVR.md`](docs/DVR.md) for the architecture, hook/Raven integration
-and current N3/G3 compatibility notes.
+and current N3/G3/G2 compatibility notes.
 
 ## Platform support
 

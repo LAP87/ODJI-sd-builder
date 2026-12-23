@@ -53,11 +53,12 @@ python3 -m odji_sd_builder.cli dvr fps --serial N3SDADB 50/1
 `--helper PATH` or `$ODJI_DVRCTL` selects a different built helper. `--json`
 returns the helper output, parsed status/path and pull result.
 
-On the N3 SD-OS permissive debug payload, root ADB can run the helper directly
-from `/data/local/tmp`; that is the currently live-validated path. The helper's
-`NormalRecord` (id 0, the default) writes to
-`/mnt/media_rw/sdcard0/DCIM/100MEDIA/DJI_*.MOV` on the SD card and pulls back
-through the existing `/mnt/media_rw/sdcard0 -> emulated` alias. Never use
+On the N3 and G3 38460 SD-OS permissive debug payloads, root ADB can run the
+helper directly from `/data/local/tmp`; that is the currently live-validated
+path. The helper's `NormalRecord` (id 0, the default) writes to
+`/mnt/media_rw/sdcard0/DCIM/100MEDIA/DJI_*.MOV` on N3 and pulls back through
+the existing `/mnt/media_rw/sdcard0 -> emulated` alias. The G3 live test passed
+an explicit `--path` on G3VIDEO (`/mnt/media_rw/emulated/...`). Never use
 `--id 1` (`BackgroundRecord` targets internal eMMC storage).
 
 ## Important caveats
@@ -82,9 +83,16 @@ through the existing `/mnt/media_rw/sdcard0 -> emulated` alias. Never use
 - **Video only:** stock `recorder_cfg.json` has `IsVideoOnly: true`; clips are
   H.264 video without audio, captured from the LCDC writeback pipeline (the
   actual panel composition including OSD).
+- **G3 teardown exit:** on the G3 SD OS the standalone helper printed its full
+  status/record output and then exited `139` (SIGSEGV during teardown, after
+  writing the final `idle`/`final_path` line); the recording itself completed
+  and was verified. Treat `139` after `idle`/`final_path` on G3 as a teardown
+  crash, not a failed recording.
 - **G3:** the same stock recorder API/RecordManager symbols are present on
-  G3; see the compatibility note in the finding and below. Live validation of
-  this tool has been done on N3 only so far.
+  G3 and standalone recording is live-verified on the G3 38460 permissive SD
+  OS (see below); Enforcing stock still denies root ADB binder access to
+  `RecorderService`, so use `dji_services` or the hook there. See the
+  compatibility note in the finding and below.
 
 ## Hook integration (Raven / Tinkerglass / stock UI)
 
@@ -115,11 +123,19 @@ NormalRecord; a kill-switch file (`/data/dji/odji_dvr.off`) disables it.
 - **N3 (`e3t_zv300`, fw 01.00.0900/build 29024):** live-verified on permissive
   SD OS: stock DVR trigger, valid H.264 1920x1080 30 fps clip recorded from
   Neo 2 live video + OSD, host CLI pull verified; hook host mock tests pass.
-- **G3 (`e3t_zv902`, 1600/38460):** same stock `RecorderService` /
-  `libMediaRecorderClient.so` exported API and the same `RecordManager`
-  symbols/offsets; `/dev/hx280` and `test_record_client` exist. A quick stock
-  Enforcing test confirmed the helper binary loads and runs on G3, but root
-  ADB (`su:s0`) is denied the binder service (`RecorderService unavailable
-  (ret -1004)`), exactly the domain boundary described above; run it in
-  `dji_services` or via the hook for a real G3 recording test. Treat G3 as a
-  compatible candidate until that live recording is verified.
+- **G3 (`e3t_zv902`, 1600/38460):** live-verified on 2026-12-23 on the G3 SD
+  OS (permissive debug build, root ADB): the same stock `RecorderService` /
+  `libMediaRecorderClient.so` exported API and `RecordManager` symbols/offsets,
+  with `/dev/hx280` and `test_record_client` present. `odji-dvrctl record
+  --seconds 3 --path /mnt/media_rw/emulated/ODJI_DVR_38460_TEST.MOV` produced
+  a 2,637,203-byte MOV; `ffprobe` verified MOV/MP4, H.264 High 1920x1080
+  `yuv420p`, 3.48 s, 91 frames, `r_frame_rate=50/1`. The helper returned
+  `rc 139` during teardown after printing `idle`/`final_path`; the recording
+  itself completed and was verified. `MISC/dji_finfo.db` MD5 was unchanged
+  before/after at record time, the test clip was removed afterwards, and
+  stock `dji_glasses` was restarted because the standalone helper replaces
+  the `client_gui` media-server listener. A stock Enforcing test confirmed
+  the helper binary still loads and runs on G3, but root ADB (`su:s0`) is
+  denied the binder service (`RecorderService unavailable (ret -1004)`),
+  exactly the domain boundary described above; use `dji_services` or the hook
+  there. Never use record id 1 (`BackgroundRecord` targets internal eMMC).
