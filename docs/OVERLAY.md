@@ -325,6 +325,18 @@ A hook-enabled G3 build:
   only execs the handoff script when the marker/env/file checks pass; otherwise
   it exits silently and the already-armed stock UI remains.
 
+**Live validation (G3 38460 SD OS, 2026-12-23):** after an approved card
+reprovision and autoboot payload update, a hook+overlay build booted to
+`G3SDADB`/`e3t_zv902` with stock `dji_glasses` healthy (`u:r:dji_services:s0`,
+VOP0 1920x1080@100) while the `g3_custom_os` preload executed
+`/data/g3/custom_os_handoff.sh` (`arg1=boot`, root in
+`u:r:dji_services:s0`, `LD_PRELOAD` removed from the child). Renaming the
+script and rebooting produced no marker and left the stock UI running with no
+lingering hook process; restoring it reproduced the handoff. The test card's
+G3VENDOR/G3ROOT overlay files matched the profile hashes/labels
+(`vendor_file`/`system_data_file`) and G3VIDEO media was restored from the
+SHA-256-verified backup.
+
 ## Optional host-side image helper
 
 `bake_overlay_into_ext4_copy(validated, source_image, dest_image,
