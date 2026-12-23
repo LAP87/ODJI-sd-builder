@@ -7,7 +7,7 @@
  * /vendor/g2sd_boot.rc (loaded from RAM by the stock /cache/upgrade_test
  * saved-command trigger). When G2_SD_AUTOBOOT=1, removes the preload/marker
  * from the child environment and execs /system/bin/sh /vendor/g2sd_autoboot.sh
- * in the stock dji_services domain.
+ * in the stock dji_glasses domain (dji_domain).
  *
  * Freestanding AArch64 (no libc): reads /proc/self/environ directly with raw
  * syscalls. Any other process preloaded with this library returns cleanly.

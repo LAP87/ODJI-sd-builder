@@ -3,7 +3,7 @@
 #   setprop ctl.loadrc /vendor/g2sd_boot.rc
 #   setprop dji.g2sd.boot 1
 # Starts the stock dji_glasses carrier with /vendor/g2sd.so preloaded so
-# /vendor/g2sd_autoboot.sh runs in u:r:dji_services:s0 without modifying
+# /vendor/g2sd_autoboot.sh runs in u:r:dji_glasses:s0 (dji_domain) without modifying
 # /system or /vendor/default.prop.
 #
 # No `class`: class_reset must not kill it, and disabled means only the

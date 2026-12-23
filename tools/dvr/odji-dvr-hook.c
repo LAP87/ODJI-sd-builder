@@ -10,11 +10,14 @@
  * symbols and field offsets on N3/G3/G2: handle +0x18, record id +0x2c) and the
  * exported media_recorder_get_param/set_param from libMediaRecorderClient.
  * On G2 (e3t_zv900, build 19109), media_rec_param is 336 bytes (path at +0x50
- * instead of +0x54) and libapp_util.so does not export getGogglesRecordID
- * (so the hook falls back to reading *(uint32_t*)(rm + RM_ID)). The command-file
- * trigger works identically; the Rec&Cap key override symbol below is specific
- * to N3/G3 until G2's GlassCoolie::handleRecordEvent(unsigned char) argument
- * byte is live-verified.
+ * instead of +0x54) and libapp_util.so does not export getGogglesRecordID or
+ * setGogglesRecordID. The hook reads the raw id field *(uint32_t*)(rm + 0x2c)
+ * and refuses to start if it is non-zero (never silently start BackgroundRecord
+ * id 1 on eMMC). G2 19109 exports both
+ * GlassCoolie::handleRecordCaptureKeyEventEbh (the symbol interposed below)
+ * and GlassCoolie::handleRecordEventEh (the inner handler), so the key
+ * override symbol/ABI matches G2 statically; live physical-key validation
+ * remains pending.
  * It does not create a second MediaRecorderClient, so it does not displace
  * RecordManager's "client_gui" listener in dji_media_server.
  *
@@ -134,10 +137,36 @@ static struct {
     int (*set_param)(void *, void *);
 } R;
 
+static uint32_t read_record_id_raw(void *rm)
+{
+    return *(uint32_t *)((uint8_t *)rm + RM_ID);
+}
+
 static uint32_t read_record_id(void *rm)
 {
     if (R.get_id) return R.get_id(rm);
-    return *(uint32_t *)((uint8_t *)rm + RM_ID);
+    return read_record_id_raw(rm);
+}
+
+/* Never start BackgroundRecord/unknown id 1: on G2 the get/set symbols are
+ * absent (raw id field is verified at +0x2c), so refuse if the id is non-zero
+ * rather than mutating an unknown struct field or letting stock start id 1. */
+static int ensure_normal_id(void *rm)
+{
+    uint32_t id = read_record_id(rm);
+    if (id == 0) return 0;
+    if (R.set_id) {
+        R.set_id(rm, 0);
+        uint32_t after = read_record_id(rm);
+        if (after == 0) {
+            LOGW("record id was %u, set to NormalRecord(0)", id);
+            return 0;
+        }
+        LOGW("refusing start: record id still %u after set (need 0)", after);
+        return -1;
+    }
+    LOGW("refusing start: record id is %u (need NormalRecord 0) and no setter is exported", id);
+    return -1;
 }
 
 static void resolve(void)
@@ -287,11 +316,7 @@ static int record_toggle(void)
         LOGI("toggle: stopping, ignored");
         return 0;
     }
-    if (R.get_id && R.set_id && R.get_id(rm) != 0) {
-        uint32_t old = R.get_id(rm);
-        R.set_id(rm, 0);
-        LOGW("toggle: record id was %u, set to NormalRecord(0)", old);
-    }
+    if (ensure_normal_id(rm) != 0) return -1;
     int r = R.start(rm);
     LOGI("toggle: start (state=%d) -> %d", s, r);
     return r == 0 ? 0 : -2;
@@ -397,10 +422,9 @@ static void handle_command_inner(char *line)
     }
     if (!strcmp(cmd, "toggle")) { record_toggle(); return; }
     if (!strcmp(cmd, "start")) {
-        if (R.get_id && R.set_id && R.get_id(rm) != 0) {
-            uint32_t old = R.get_id(rm);
-            R.set_id(rm, 0);
-            LOGW("start: record id was %u, set to NormalRecord(0)", old);
+        if (ensure_normal_id(rm) != 0) {
+            LOGW("start: refused because record id is not NormalRecord(0)");
+            return;
         }
         int was = R.state(rm);
         int r = R.start(rm);

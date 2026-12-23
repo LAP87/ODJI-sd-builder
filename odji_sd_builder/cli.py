@@ -229,6 +229,7 @@ def cmd_dvr(args: argparse.Namespace) -> int:
             args.action,
             serial=args.serial,
             helper=args.helper,
+            remote_helper=args.remote_helper,
             adb=args.adb,
             seconds=args.seconds,
             fps=args.fps,
@@ -428,6 +429,11 @@ def main(argv: list[str] | None = None) -> int:
     dvr.add_argument("action", choices=["status", "info", "start", "stop", "record", "fps"])
     dvr.add_argument("--serial", required=True, help="ADB serial of the goggles (e.g. N3SDADB)")
     dvr.add_argument("--helper", type=Path, help="path to built odji-dvrctl (default tools/dvr/build/odji-dvrctl or $ODJI_DVRCTL)")
+    dvr.add_argument(
+        "--remote-helper",
+        help="on-device helper path (default /data/local/tmp/odji-dvrctl or "
+             "$ODJI_DVR_REMOTE_HELPER; use e.g. /data/local/odji-dvrctl on G2 stock)",
+    )
     dvr.add_argument("--adb", help="adb executable or path (or use $ADB/PATH)")
     dvr.add_argument("--seconds", type=float, help="recording seconds for 'record'")
     dvr.add_argument("--fps", help="frame rate for start/record/fps, e.g. 60000/1001")

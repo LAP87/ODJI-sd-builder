@@ -56,6 +56,27 @@ def find_adb(adb: str | os.PathLike[str] | None = None) -> str:
     return candidate
 
 
+def resolve_remote_helper(path: str | os.PathLike[str] | None = None) -> str:
+    """Resolve the on-device helper path.
+
+    Defaults to REMOTE_HELPER; an explicit argument or ODJI_DVR_REMOTE_HELPER
+    overrides it (for G2 stock root ADB use a system_data_file path such as
+    /data/local/odji-dvrctl because /data/local/tmp is shell_data_file denied
+    to su). Keep the path absolute and free of traversal/control characters.
+    """
+    if path is None:
+        raw = str(os.environ.get("ODJI_DVR_REMOTE_HELPER") or REMOTE_HELPER).strip()
+    else:
+        raw = str(path).strip()
+    bad = (
+        not raw or not raw.startswith("/") or ".." in raw.split("/")
+        or any(ch.isspace() or ord(ch) < 0x20 for ch in raw)
+    )
+    if bad:
+        raise ValueError(f"invalid remote helper path: {raw!r}")
+    return raw
+
+
 def parse_final_path(text: str) -> str | None:
     path = None
     for line in text.splitlines():
@@ -151,6 +172,7 @@ def run_dvr(
     *,
     serial: str,
     helper: str | os.PathLike[str] | None = None,
+    remote_helper: str | os.PathLike[str] | None = None,
     adb: str | os.PathLike[str] | None = None,
     seconds: float | None = None,
     fps: str | None = None,
@@ -166,15 +188,16 @@ def run_dvr(
         raise ValueError("record id must be 0 (NormalRecord/SD), 1, 2 or 3")
     helper_path = find_helper(helper)
     adb_path = find_adb(adb)
+    remote = resolve_remote_helper(remote_helper)
     command = build_helper_command(
-        Path(REMOTE_HELPER), action, seconds=seconds, fps=fps,
+        Path(remote), action, seconds=seconds, fps=fps,
         record_id=record_id, wait_ms=wait_ms,
     )
     run = runner or AdbRunner(adb_path, serial, timeout=timeout)
-    push = run(["push", str(helper_path), REMOTE_HELPER])
+    push = run(["push", str(helper_path), remote])
     if push.returncode != 0:
-        raise DvrError(f"adb push helper failed: {push.stdout}{push.stderr}")
-    chmod = run(["shell", f"chmod 0755 {shlex.quote(REMOTE_HELPER)}"])
+        raise DvrError(f"adb push helper to {remote} failed: {push.stdout}{push.stderr}")
+    chmod = run(["shell", f"chmod 0755 {shlex.quote(remote)}"])
     if chmod.returncode != 0:
         raise DvrError(f"chmod helper failed: {chmod.stdout}{chmod.stderr}")
     shell_cmd = " ".join(shlex.quote(arg) for arg in command)
@@ -186,6 +209,7 @@ def run_dvr(
         "serial": serial,
         "returncode": proc.returncode,
         "helper": str(helper_path),
+        "remote_helper": remote,
         "command": shell_cmd,
         "output": output,
         "path": parse_final_path(output),

@@ -11,6 +11,7 @@ CC="${CC:-cc}"
 "$CC" -O2 -Wall -Wextra -fPIC -shared -o "$OUT/libMediaRecorderClient.so" \
     "$ROOT/tests/mock_media_recorder_client.c"
 "$CC" -O2 -Wall -Wextra -fPIC -shared -o "$OUT/mock_rm.so" "$ROOT/tests/mock_rm.c"
+"$CC" -O2 -Wall -Wextra -fPIC -shared -DMOCK_NO_GET_SET_ID -o "$OUT/mock_rm_g2.so" "$ROOT/tests/mock_rm.c"
 "$CC" -O2 -Wall -Wextra -o "$OUT/fake_ui" "$ROOT/tests/fake_ui.c"
 cp "$OUT/fake_ui" "$OUT/dji_glasses"
 "$CC" -O2 -Wall -Wextra -fPIC -shared -o "$OUT/odji_dvr_hook_host.so" \
@@ -108,7 +109,7 @@ rm -f "$G2_HLOG"
     cd "$OUT"
     MOCK_ABI=g2 ODJI_DVR_ABI=g2 \
     ODJI_DVR_CMD="$G2_CMDF" ODJI_DVR_STATUS="$G2_STATUSF" \
-    LD_PRELOAD="$OUT/mock_rm.so $OUT/odji_dvr_hook_host.so" \
+    LD_PRELOAD="$OUT/mock_rm_g2.so $OUT/odji_dvr_hook_host.so" \
     timeout 1.6 ./dji_glasses 2>"$G2_HLOG"
 ) &
 G2_PID=$!
@@ -118,4 +119,57 @@ printf 'status\n' > "$G2_CMDF"; sleep 0.3
 wait "$G2_PID" || true
 grep -q 'state=3' "$G2_STATUSF"
 grep -q 'path=/mnt/media_rw/sdcard0/DCIM/100MEDIA/DJI_0001.MP4' "$G2_STATUSF"
+grep -q 'MOCK_RM start id=0' "$G2_HLOG"
+
+# G2 safety: no get/set record-id symbols and raw id initialized to 1
+# (BackgroundRecord/eMMC) -> hook must refuse start and never call mock start.
+G2_BAD_CMD="$OUT/g2_bad_odji_dvr.cmd"
+G2_BAD_STATUS="$OUT/g2_bad_odji_dvr.status"
+G2_BAD_LOG="$OUT/g2_bad_hook.log"
+: > "$G2_BAD_CMD"
+: > "$G2_BAD_STATUS"
+rm -f "$G2_BAD_LOG"
+(
+    cd "$OUT"
+    MOCK_ABI=g2 ODJI_DVR_ABI=g2 MOCK_RM_INIT_ID=1 \
+    ODJI_DVR_CMD="$G2_BAD_CMD" ODJI_DVR_STATUS="$G2_BAD_STATUS" \
+    LD_PRELOAD="$OUT/mock_rm_g2.so $OUT/odji_dvr_hook_host.so" \
+    timeout 1.4 ./dji_glasses 2>"$G2_BAD_LOG"
+) &
+G2_BAD_PID=$!
+sleep 0.25
+printf 'start\n' > "$G2_BAD_CMD"; sleep 0.3
+printf 'status\n' > "$G2_BAD_CMD"; sleep 0.3
+wait "$G2_BAD_PID" || true
+grep -q 'refusing start: record id is 1' "$G2_BAD_LOG"
+if grep -q 'MOCK_RM start' "$G2_BAD_LOG"; then
+    echo "G2 non-zero id must not start" >&2; exit 1
+fi
+grep -q 'state=1' "$G2_BAD_STATUS"
+grep -q 'id=1' "$G2_BAD_STATUS"
+
+# G2 key override with no get/set id symbols (raw id 0): short press toggles.
+G2_KEY="$OUT/g2_key"
+mkdir -p "$G2_KEY"
+"$CC" -O2 -Wall -Wextra -o "$G2_KEY/dji_glasses" "$ROOT/tests/key_ui.c" -ldl
+G2_KEY_CMD="$G2_KEY/odji_dvr.cmd"
+G2_KEY_FLAG="$G2_KEY/odji_dvr.key"
+G2_KEY_STATUS="$G2_KEY/odji_dvr.status"
+G2_KEY_LOG="$G2_KEY/key.log"
+: > "$G2_KEY_CMD"
+: > "$G2_KEY_FLAG"
+: > "$G2_KEY_STATUS"
+rm -f "$G2_KEY_LOG"
+(
+    cd "$G2_KEY"
+    MOCK_ABI=g2 ODJI_DVR_ABI=g2 \
+    ODJI_DVR_CMD="$G2_KEY_CMD" ODJI_DVR_KEY_FLAG="$G2_KEY_FLAG" \
+    ODJI_DVR_STATUS="$G2_KEY_STATUS" \
+    LD_PRELOAD="$OUT/mock_rm_g2.so $OUT/odji_dvr_hook_host.so" \
+    timeout 2 ./dji_glasses 2>"$G2_KEY_LOG"
+) || true
+grep -q 'MOCK_RM start id=0' "$G2_KEY_LOG"
+grep -q 'toggle: start (state=1) -> 0' "$G2_KEY_LOG"
+grep -q 'MOCK_RM stop' "$G2_KEY_LOG"
+grep -q 'KEY_TEST done' "$G2_KEY_LOG"
 echo "HOST TESTS PASSED"

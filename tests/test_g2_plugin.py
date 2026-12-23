@@ -64,6 +64,18 @@ class G2ScaffoldTests(unittest.TestCase):
         self.assertEqual(profile.data["module_build"], "10.00.81.84")
         self.assertEqual(profile.firmware_version, "01.12.0000")
         self.assertIn("g2-19109", [p.id for p in list_profiles(PROFILES)])
+        dvr = profile.data["quirks"]["dvr"]
+        self.assertEqual(dvr["param_size"], 336)
+        self.assertEqual(dvr["venc_offset"], "0x4c")
+        self.assertEqual(dvr["path_offset"], "0x50")
+        self.assertEqual(
+            dvr["record_key_symbol"],
+            "_ZN11GlassCoolie27handleRecordCaptureKeyEventEbh",
+        )
+        self.assertEqual(
+            dvr["record_event_symbol"],
+            "_ZN11GlassCoolie17handleRecordEventEh",
+        )
 
         raw = json.loads(G2_PROFILE.read_text(encoding="utf-8"))
         raw["status"] = "ready"

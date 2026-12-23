@@ -34,6 +34,10 @@ Outputs (ignored by git): `tools/dvr/build/odji-dvrctl` and
 
 The CLI requires an explicit `--serial` so it never picks the wrong DJI device.
 The helper is pushed to `/data/local/tmp/odji-dvrctl` and run on the device.
+Use `--remote-helper PATH` or `$ODJI_DVR_REMOTE_HELPER` to override the
+on-device path; on G2 stock root ADB use a `system_data_file` path such as
+`/data/local/odji-dvrctl` or `/data/dji/odji-dvrctl`, because `/data/local/tmp`
+is `shell_data_file` and is denied to `su`.
 
 ```sh
 # read-only state
@@ -73,6 +77,17 @@ through the existing `/mnt/media_rw/sdcard0 -> emulated` alias. Never use
   example as a flat `/vendor` file through the existing service lane) or use
   the hook inside `dji_glasses`. Root ADB (`su:s0`) works on the permissive SD
   debug build, not on Enforcing stock.
+- **G2 access/domain boundary:** G2 has no `dji_services` domain; its
+  `dji_glasses` and `dji_media_server` services run in `dji_domain`. Stock root
+  ADB (`u:r:su:s0`) lacks `default_android_service`/binder call permission to
+  `RecorderService` (expected `-1004`) and cannot access `/data/local/tmp`;
+  push/run the helper via a `system_data_file` path such as
+  `/data/local/odji-dvrctl` (`--remote-helper`). The hook must run inside
+  `dji_glasses`, and its `.so` needs `/vendor` + `vendor_file` under Enforcing
+  (stock `/vendor` is read-only and the G2 full SD-OS build is currently
+  partial/refused) or a permissive G2 SD OS. The current `g2_custom_os.so` is
+  only a handoff carrier, not a persistent DVR hook loader. `/data/dji/*` is
+  `system_data_file` and accessible to root/`dji_glasses`.
 - **Thumbnail encoder dependency:** stock `NormalRecord` requests a JPEG
   thumbnail and deletes the finished clip as incomplete if `/dev/hx280` is
   missing. On N3 SD-OS this exposed a module-order bug: `vc_encoder.ko` must
@@ -127,10 +142,19 @@ NormalRecord; a kill-switch file (`/data/dji/odji_dvr.off`) disables it.
   `libMediaRecorderClient.so` exports the same C API, but `media_rec_param` is
   **336 bytes** (`venc_type` at `+0x4c`, `path` at `+0x50`, instead of N3/G3's
   600-byte `+0x50`/`+0x54`). `RecordManager` in `libapp_util.so` keeps the same
-  `handle=+0x18` and `id=+0x2c` offsets, while lacking `getGogglesRecordID`
-  (so `odji-dvr-hook.c` reads `rm + 0x2c` directly). Both `odji-dvrctl` and
+  `handle=+0x18` and `id=+0x2c` offsets, while lacking the
+  `getGogglesRecordID`/`setGogglesRecordID` exports; the hook reads the raw
+  `rm+0x2c` id and **refuses to start** if it is non-zero, so it never
+  silently selects `BackgroundRecord` id 1 (eMMC). Both `odji-dvrctl` and
   `odji-dvr-hook` auto-detect `ro.product.device=e3t_zv900` (overridable with
-  `ODJI_DVR_ABI=g2|n3|g3`). G2's `GlassCoolie` key handler differs
-  (`handleRecordEvent(unsigned char)`), so the hook's Rec&Cap key override is
-  limited to N3/G3 until verified live. Host mock tests cover both ABIs; live
-  G2 recording validation is pending.
+  `ODJI_DVR_ABI=g2|n3|g3`). G2 19109 `libapp_util.so` exports both
+  `_ZN11GlassCoolie27handleRecordCaptureKeyEventEbh` (the symbol the hook
+  interposes) and the inner `_ZN11GlassCoolie17handleRecordEventEh`; the
+  existing key-override symbol/ABI matches G2 statically (live physical-key
+  validation still pending). `NormalRecord` id 0 uses the current microSD
+  storage (`/mnt/media_rw/sdcard0`, DCF `/DCIM/100MEDIA/DJI_*`; live clip to
+  confirm extension/container), while id 1 `BackgroundRecord` hardcodes
+  `/mnt/media_rw/emulated` (eMMC). Host mock tests cover both ABIs, the G2
+  no-get/set raw-id refusal and G2 key toggle; live G2 recording validation is
+  pending (G2 SD OS remains partial and stock root ADB is denied
+  `RecorderService` by SELinux).

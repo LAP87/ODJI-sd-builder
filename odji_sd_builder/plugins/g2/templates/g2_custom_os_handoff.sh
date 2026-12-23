@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Generic Goggles 2 (e3t_zv900) ODJI SD-OS custom-OS handoff script.
 #
-# Runs in dji_services via g2_custom_os. Dispatches one loadable entry from
+# Runs in dji_glasses (dji_domain) via g2_custom_os. Dispatches one loadable entry from
 # /data/g2/os.d/<id>.sh when /data/g2/custom_os.selection names it. Missing,
 # malformed or failing entries leave (or restore) the stock UI.
 #

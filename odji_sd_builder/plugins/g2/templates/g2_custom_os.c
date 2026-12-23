@@ -4,7 +4,8 @@
  * Generic custom-OS handoff preload carrier for the Goggles 2 (e3t_zv900)
  * SD OS init profile. Built as a freestanding AArch64 shared library and
  * loaded into the stock /system/bin/dji_glasses carrier service so the handoff
- * script runs in the stock dji_services SELinux domain without extra policy.
+ * script runs in the stock dji_glasses (dji_domain) SELinux domain without
+ * extra policy. This is a handoff carrier, not a persistent DVR hook loader.
  *
  * Fail-closed contract:
  *   - Reads /proc/self/environ directly with raw syscalls.

@@ -309,7 +309,8 @@
     "dvr": {
       "param_size": 336,
       "path_offset": "0x50",
-      "record_key_symbol": "_ZN11GlassCoolie17handleRecordEventEh",
+      "record_key_symbol": "_ZN11GlassCoolie27handleRecordCaptureKeyEventEbh",
+      "record_event_symbol": "_ZN11GlassCoolie17handleRecordEventEh",
       "record_manager_handle_offset": "0x18",
       "record_manager_id_offset": "0x2c",
       "venc_offset": "0x4c"

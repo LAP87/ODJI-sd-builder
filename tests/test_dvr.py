@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import unittest
@@ -45,6 +46,30 @@ class DvrParserTests(unittest.TestCase):
     def test_missing_helper_fails_clearly(self) -> None:
         with self.assertRaises(dvr.DvrError):
             dvr.find_helper("/nonexistent/odji-dvrctl")
+
+    def test_resolve_remote_helper(self) -> None:
+        self.assertEqual(dvr.resolve_remote_helper(), "/data/local/tmp/odji-dvrctl")
+        self.assertEqual(
+            dvr.resolve_remote_helper("/data/local/odji-dvrctl"),
+            "/data/local/odji-dvrctl",
+        )
+        old = os.environ.get("ODJI_DVR_REMOTE_HELPER")
+        try:
+            os.environ["ODJI_DVR_REMOTE_HELPER"] = "/data/dji/odji-dvrctl"
+            self.assertEqual(dvr.resolve_remote_helper(), "/data/dji/odji-dvrctl")
+            self.assertEqual(
+                dvr.resolve_remote_helper("/data/local/odji-dvrctl"),
+                "/data/local/odji-dvrctl",
+            )
+        finally:
+            if old is None:
+                os.environ.pop("ODJI_DVR_REMOTE_HELPER", None)
+            else:
+                os.environ["ODJI_DVR_REMOTE_HELPER"] = old
+        for bad in ("", "relative/odji-dvrctl", "/data/../odji-dvrctl", "/data/a b", "/data\nodji"):
+            with self.subTest(path=bad):
+                with self.assertRaises(ValueError):
+                    dvr.resolve_remote_helper(bad)
 
 
 class _FakeProc:
@@ -100,6 +125,40 @@ class DvrRunTests(unittest.TestCase):
             self.assertTrue(any(c[0] == "push" for c in runner.calls))
             self.assertTrue(any(c[0] == "pull" for c in runner.calls))
             del helper
+
+    def test_record_custom_remote_helper(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            h = Path(tmp) / "odji-dvrctl"
+            h.write_bytes(b"fake")
+            runner = _FakeRunner()
+            result = dvr.run_dvr(
+                "status", serial="G2SERIAL", helper=h,
+                remote_helper="/data/local/odji-dvrctl", runner=runner,
+            )
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["remote_helper"], "/data/local/odji-dvrctl")
+            push = next(c for c in runner.calls if c[0] == "push")
+            self.assertEqual(push[1:], [str(h), "/data/local/odji-dvrctl"])
+            chmod = next(c for c in runner.calls if c[0] == "shell" and c[1].startswith("chmod"))
+            self.assertIn("/data/local/odji-dvrctl", chmod[1])
+            self.assertTrue(result["command"].startswith("/data/local/odji-dvrctl "))
+
+            class _FailPush(_FakeRunner):
+                def __call__(self, args, *, check=False):
+                    args = list(args)
+                    self.calls.append(args)
+                    if args[0] == "push":
+                        return _FakeProc(1, stderr="Read-only file system")
+                    return _FakeProc(0, "recording id=0 path=/mnt/media_rw/sdcard0/x.mov\n")
+
+            with self.assertRaises(dvr.DvrError) as ctx:
+                dvr.run_dvr(
+                    "status", serial="G2SERIAL", helper=h,
+                    remote_helper="/data/local/tmp/odji-dvrctl", runner=_FailPush(),
+                )
+            self.assertIn("/data/local/tmp/odji-dvrctl", str(ctx.exception))
 
 
 class DvrHostCompileTests(unittest.TestCase):
